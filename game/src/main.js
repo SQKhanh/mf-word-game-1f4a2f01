@@ -1,8 +1,8 @@
-// Application controller, keyboard/mouse input wiring, and state transitions for OVERPRINT.
+// Application controller, keyboard/mouse bindings, and state transitions for OVERPRINT.
 
 import { createPressAudio } from './audio.js';
-import { loadEdition } from './editions.js';
-import { evaluatePlacement, flipSlug, scoreProof, WINDOW_COUNT } from './press-rules.js';
+import { loadDailyEdition, loadEdition } from './editions.js';
+import { evaluatePlacement, flipBrassSlug, scoreProof, WINDOW_COUNT } from './press-rules.js';
 import { renderApp } from './renderer.js';
 import { buildShotState, commitMoveOnProof, createProofState } from './scenes.js';
 import { computeDynamicHint } from './solver.js';
@@ -13,11 +13,31 @@ const audio = createPressAudio();
 const params = new URLSearchParams(window.location.search);
 const shotParam = params.get('shot');
 const seedParam = Number(params.get('seed') ?? '1');
-const initialEditionSeed = Number.isInteger(seedParam) && seedParam > 0 ? seedParam : 1;
+const initialSeed = Number.isInteger(seedParam) && seedParam > 0 ? seedParam : 1;
 
 let state = shotParam
-  ? buildShotState(shotParam, initialEditionSeed)
-  : buildShotState('start', initialEditionSeed);
+  ? buildShotState(shotParam, initialSeed)
+  : {
+      edition: loadEdition(initialSeed),
+      screen: 'play',
+      proofIndex: 0,
+      proof: createProofState(loadEdition(initialSeed).proofs[0]),
+      completedProofs: [],
+      totalScore: 0,
+      selectedSlugId: 1,
+      windowIndex: 0,
+      hintStage: 0,
+      activeHint: null,
+      statusAlert: null,
+      proofSolvedSummary: null,
+      showQuickRibbon: true,
+      showRules: false,
+      muted: false,
+      shakeBed: false,
+      thumpBed: false,
+      leverPulled: false,
+      copiedSheet: false,
+    };
 
 function firstUnusedSlugId(proofState) {
   return proofState.tray.find((s) => !s.used)?.id ?? null;
@@ -27,53 +47,59 @@ function update() {
   renderApp(rootEl, state, actions);
 }
 
-function triggerTransientAnim(field) {
+function triggerTransientAnim(field, extraField = null) {
   state[field] = true;
+  if (extraField) state[extraField] = true;
   update();
   window.setTimeout(() => {
     state[field] = false;
+    if (extraField) state[extraField] = false;
     update();
   }, 240);
 }
 
+function resetToEdition(edition) {
+  state.edition = edition;
+  state.screen = 'play';
+  state.proofIndex = 0;
+  state.proof = createProofState(edition.proofs[0]);
+  state.completedProofs = [];
+  state.totalScore = 0;
+  state.selectedSlugId = firstUnusedSlugId(state.proof);
+  state.windowIndex = 0;
+  state.hintStage = 0;
+  state.activeHint = null;
+  state.statusAlert = null;
+  state.proofSolvedSummary = null;
+  state.showRules = false;
+  state.copiedSheet = false;
+  update();
+}
+
 const actions = {
-  startEdition() {
+  startEditionNumber(editionNum) {
     audio.playSelect();
-    state.screen = 'play';
-    state.proofIndex = 0;
-    state.proof = createProofState(state.edition.proofs[0]);
-    state.completedProofs = [];
-    state.totalScore = 0;
-    state.selectedSlugId = firstUnusedSlugId(state.proof);
-    state.windowIndex = 0;
-    state.hintStage = 0;
-    state.activeHint = null;
-    state.statusAlert = null;
-    state.proofSolvedSummary = null;
-    update();
+    resetToEdition(loadEdition(editionNum));
   },
 
-  startSeededEdition(editionNum) {
+  startDailyEdition() {
     audio.playSelect();
-    const edition = loadEdition(editionNum);
-    state.edition = edition;
-    state.screen = 'play';
-    state.proofIndex = 0;
-    state.proof = createProofState(edition.proofs[0]);
-    state.completedProofs = [];
-    state.totalScore = 0;
-    state.selectedSlugId = firstUnusedSlugId(state.proof);
-    state.windowIndex = 0;
-    state.hintStage = 0;
-    state.activeHint = null;
-    state.statusAlert = null;
-    state.proofSolvedSummary = null;
-    state.copiedSheet = false;
-    update();
+    resetToEdition(loadDailyEdition('2026-12-05'));
   },
 
   replayEdition() {
-    actions.startSeededEdition(state.edition.number);
+    audio.playSelect();
+    if (state.edition.mode === 'daily') {
+      resetToEdition(loadDailyEdition('2026-12-05'));
+    } else {
+      resetToEdition(loadEdition(state.edition.number));
+    }
+  },
+
+  toggleQuickRibbon() {
+    audio.playSelect();
+    state.showQuickRibbon = !state.showQuickRibbon;
+    update();
   },
 
   selectSlug(slugId) {
@@ -87,9 +113,9 @@ const actions = {
 
   flipSlugById(slugId) {
     const idx = state.proof.tray.findIndex((s) => s.id === slugId && !s.used);
-    if (idx < 0) return;
+    if (idx < 0 || state.proof.tray[idx].isPalindromic) return;
     audio.playSlugFlip();
-    state.proof.tray[idx] = flipSlug(state.proof.tray[idx]);
+    state.proof.tray[idx] = flipBrassSlug(state.proof.tray[idx]);
     state.selectedSlugId = slugId;
     state.statusAlert = null;
     update();
@@ -131,6 +157,8 @@ const actions = {
         par: ps.par,
         flipsUsed: ps.flipsUsed,
         doubleInks: ps.doubleInks,
+        streakBonus: ps.streakBonus,
+        rareBonus: ps.rareBonus,
         hintsUsed: ps.hintsUsed,
       });
       const summary = {
@@ -141,6 +169,7 @@ const actions = {
         stampsUsed: ps.history.length,
         flipsUsed: ps.flipsUsed,
         doubleInks: ps.doubleInks,
+        rareBonus: ps.rareBonus,
         parStar: breakdown.parStar,
         chain: [ps.startWord, ...ps.history.map((h) => h.word)],
         breakdown,
@@ -154,7 +183,7 @@ const actions = {
 
     audio.playStampThump();
     state.selectedSlugId = firstUnusedSlugId(state.proof);
-    triggerTransientAnim('thumpBed');
+    triggerTransientAnim('thumpBed', 'leverPulled');
   },
 
   advanceProof() {
@@ -186,8 +215,11 @@ const actions = {
     state.proof.currentWord = snap.currentWord;
     state.proof.usedWords = snap.usedWords;
     state.proof.tray = snap.tray;
+    state.proof.streak = snap.streak;
+    state.proof.streakBonus = snap.streakBonus;
     state.proof.doubleInks = snap.doubleInks;
     state.proof.flipsUsed = snap.flipsUsed;
+    state.proof.rareBonus = snap.rareBonus;
     state.selectedSlugId = last.slugId;
     state.windowIndex = last.windowIndex;
     state.hintStage = 0;
@@ -227,10 +259,10 @@ const actions = {
       state.hintStage = 1;
       state.selectedSlugId = hint.move.slugId;
       const slugObj = state.proof.tray.find((s) => s.id === hint.move.slugId);
-      const flipNote = hint.move.needFlip ? ' (flip it with [R]!)' : '';
+      const flipNote = hint.move.needFlip ? ` — press [R] to flip to ${hint.move.letters}!` : '';
       state.statusAlert = {
         tone: 'info',
-        text: `Hint 1/2: Use slug #${slugObj?.keyHint} [${slugObj?.letters}]${flipNote}. Press [H] again to reveal window.`,
+        text: `Hint 1/2: Select slug #${slugObj?.keyHint} [${slugObj?.letters}]${flipNote} Press [H] again for slot.`,
       };
     } else {
       state.hintStage = 2;
@@ -248,6 +280,9 @@ const actions = {
   toggleRules() {
     audio.playSelect();
     state.showRules = !state.showRules;
+    if (state.showRules && state.screen === 'play' && !state.activeHint) {
+      state.activeHint = computeDynamicHint(state.proof);
+    }
     update();
   },
 
@@ -259,13 +294,12 @@ const actions = {
 
   copyProofSheet() {
     const lines = [
-      `OVERPRINT · Edition #${state.edition.number} (${state.edition.title})`,
+      `OVERPRINT · ${state.edition.title}`,
       `Total Score: ${state.totalScore}`,
       ...state.completedProofs.map((p, i) => `#${i + 1}: ${p.chain.join(' -> ')} (${p.stampsUsed}/${p.par}${p.parStar ? ' ★' : ''})`),
     ];
-    const text = lines.join('\n');
     if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(text).catch(() => {});
+      navigator.clipboard.writeText(lines.join('\n')).catch(() => {});
     }
     state.copiedSheet = true;
     update();
@@ -283,12 +317,6 @@ window.addEventListener('keydown', (ev) => {
     return;
   }
   if (state.showRules) return;
-
-  if (state.screen === 'start' && (ev.key === 'Enter' || ev.key === ' ')) {
-    ev.preventDefault();
-    actions.startEdition();
-    return;
-  }
 
   if (state.screen === 'play' && state.proofSolvedSummary && (ev.key === 'Enter' || ev.key === ' ')) {
     ev.preventDefault();

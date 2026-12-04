@@ -1,10 +1,10 @@
-// Curated 5-proof editions and deterministic seeded procedural edition generator.
+// Curated 5-proof editions, deterministic Daily Press, and Seeded Edition generator.
 
 import { CORE_WORDS } from './lexicon.js';
-import { applyOverprint, flipSlug, WINDOW_COUNT } from './press-rules.js';
+import { createBrassSlug } from './press-rules.js';
 import { findPathWithTray, findShortestOverprintPath } from './solver.js';
 
-/** Mulberry32 deterministic PRNG for seeded editions and screenshots. */
+/** Mulberry32 deterministic PRNG for seeded & daily editions. */
 export function createSeededRng(seed) {
   let state = (seed >>> 0) || 1;
   return () => {
@@ -15,36 +15,21 @@ export function createSeededRng(seed) {
   };
 }
 
-function buildTray(specs) {
-  return specs.map((spec, idx) => ({
-    id: idx + 1,
-    letters: spec.letters,
-    flipped: false,
-    used: false,
-    keyHint: String(idx + 1),
-  }));
-}
-
 export const CURATED_EDITIONS = [
   {
     number: 1,
+    mode: 'edition',
     title: 'Morning Press',
-    subtitle: 'Foundational letterpress proofs & reversible brass slugs',
+    subtitle: 'Reversible brass slugs & Double-Ink word bridges',
     proofs: [
       {
         id: 'E1-P1',
         title: 'Proof I · First Impression',
         startWord: 'STONE',
-        targetWord: 'OLIVE',
+        targetWord: 'FLAME',
         par: 3,
-        tray: [
-          { letters: 'LA', flipped: true },  // flips to AL -> ALONE
-          { letters: 'VI', flipped: true },  // flips to IV -> ALIVE
-          { letters: 'OL', flipped: false }, // -> OLIVE
-          { letters: 'PH', flipped: false },
-          { letters: 'RE', flipped: true },
-          { letters: 'NK', flipped: false },
-        ],
+        // STONE -> STARE (RA flipped to AR @2) -> FLARE (FL @0) -> FLAME (EM flipped to ME @3)
+        tray: ['RA', 'FL', 'EM', 'CH', 'SH', 'OR'],
       },
       {
         id: 'E1-P2',
@@ -52,14 +37,8 @@ export const CURATED_EDITIONS = [
         startWord: 'CRANE',
         targetWord: 'DRIFT',
         par: 3,
-        tray: [
-          { letters: 'TF', flipped: true },  // flips to FT -> CRAFT
-          { letters: 'DR', flipped: false }, // -> DRAFT
-          { letters: 'IR', flipped: true },  // flips to RI -> DRIFT
-          { letters: 'ES', flipped: false },
-          { letters: 'OA', flipped: false },
-          { letters: 'ST', flipped: false },
-        ],
+        // CRANE -> CRAFT (TF flipped to FT @3) -> DRAFT (DR @0) -> DRIFT (IR flipped to RI @1)
+        tray: ['TF', 'DR', 'IR', 'ES', 'OA', 'ST'],
       },
       {
         id: 'E1-P3',
@@ -67,15 +46,8 @@ export const CURATED_EDITIONS = [
         startWord: 'BREAD',
         targetWord: 'BLINK',
         par: 4,
-        tray: [
-          { letters: 'KA', flipped: true },  // flips to AK -> BREAK
-          { letters: 'IC', flipped: false }, // -> BRICK
-          { letters: 'OL', flipped: true },  // flips to LO -> BLOCK
-          { letters: 'IN', flipped: false }, // -> BLINK
-          { letters: 'AR', flipped: false },
-          { letters: 'OW', flipped: true },
-          { letters: 'ST', flipped: false },
-        ],
+        // BREAD -> BREAK (KA flipped to AK @3) -> BRICK (IC @2) -> BLOCK (OL flipped to LO @1) -> BLINK (IN @2)
+        tray: ['KA', 'IC', 'OL', 'IN', 'AR', 'OW', 'ST'],
       },
       {
         id: 'E1-P4',
@@ -83,14 +55,8 @@ export const CURATED_EDITIONS = [
         startWord: 'SPARK',
         targetWord: 'SHINE',
         par: 3,
-        tray: [
-          { letters: 'HS', flipped: true },  // flips to SH -> SHARK
-          { letters: 'DE', flipped: false }, // -> SHADE
-          { letters: 'NI', flipped: true },  // flips to IN -> SHINE
-          { letters: 'PE', flipped: false },
-          { letters: 'LO', flipped: false },
-          { letters: 'TR', flipped: true },
-        ],
+        // SPARK -> SHARK (HS flipped to SH @0) -> SHADE (DE @3) -> SHINE (NI flipped to IN @2)
+        tray: ['HS', 'DE', 'NI', 'PE', 'LO', 'TR'],
       },
       {
         id: 'E1-P5',
@@ -98,20 +64,14 @@ export const CURATED_EDITIONS = [
         startWord: 'CLOUD',
         targetWord: 'BRUSH',
         par: 3,
-        tray: [
-          { letters: 'HT', flipped: true },  // flips to TH -> CLOTH
-          { letters: 'RB', flipped: true },  // flips to BR -> BROTH
-          { letters: 'US', flipped: false }, // -> BRUSH
-          { letters: 'OK', flipped: false },
-          { letters: 'AM', flipped: true },
-          { letters: 'EL', flipped: false },
-          { letters: 'ST', flipped: false },
-        ],
+        // CLOUD -> CLOTH (HT flipped to TH @3) -> BROTH (RB flipped to BR @0) -> BRUSH (US @2)
+        tray: ['HT', 'RB', 'US', 'OK', 'AM', 'EL', 'ST'],
       },
     ],
   },
   {
     number: 2,
+    mode: 'edition',
     title: 'Evening Folio',
     subtitle: 'Crisp cross-letter swaps & tight brass trays',
     proofs: [
@@ -121,14 +81,7 @@ export const CURATED_EDITIONS = [
         startWord: 'STEEL',
         targetWord: 'QUILT',
         par: 3,
-        tray: [
-          { letters: 'LI', flipped: true },  // IL -> STILL
-          { letters: 'UQ', flipped: true },  // QU -> QUILL
-          { letters: 'LT', flipped: false }, // LT -> QUILT
-          { letters: 'WH', flipped: false },
-          { letters: 'AL', flipped: false },
-          { letters: 'RE', flipped: true },
-        ],
+        tray: ['LI', 'UQ', 'LT', 'WH', 'AL', 'RE'],
       },
       {
         id: 'E2-P2',
@@ -136,14 +89,7 @@ export const CURATED_EDITIONS = [
         startWord: 'SHORE',
         targetWord: 'GRAIN',
         par: 3,
-        tray: [
-          { letters: 'DA', flipped: true },  // AD -> SHADE
-          { letters: 'GR', flipped: false }, // GR -> GRADE
-          { letters: 'NI', flipped: true },  // IN -> GRAIN
-          { letters: 'SS', flipped: false },
-          { letters: 'PL', flipped: false },
-          { letters: 'TE', flipped: false },
-        ],
+        tray: ['DA', 'GR', 'NI', 'SS', 'PL', 'TE'],
       },
       {
         id: 'E2-P3',
@@ -151,14 +97,7 @@ export const CURATED_EDITIONS = [
         startWord: 'PRINT',
         targetWord: 'FROST',
         par: 3,
-        tray: [
-          { letters: 'LF', flipped: true },  // FL -> FLINT
-          { letters: 'RO', flipped: false }, // RO -> FRONT
-          { letters: 'SO', flipped: true },  // OS -> FROST
-          { letters: 'OA', flipped: false },
-          { letters: 'RA', flipped: false },
-          { letters: 'CH', flipped: false },
-        ],
+        tray: ['LF', 'RO', 'SO', 'OA', 'RA', 'CH'],
       },
       {
         id: 'E2-P4',
@@ -166,14 +105,7 @@ export const CURATED_EDITIONS = [
         startWord: 'HEART',
         targetWord: 'CLAMP',
         par: 3,
-        tray: [
-          { letters: 'TS', flipped: true },  // ST -> START
-          { letters: 'MP', flipped: false }, // MP -> STAMP
-          { letters: 'LC', flipped: true },  // CL -> CLAMP
-          { letters: 'SW', flipped: false },
-          { letters: 'CH', flipped: false },
-          { letters: 'OR', flipped: false },
-        ],
+        tray: ['TS', 'MP', 'LC', 'SW', 'CH', 'OR'],
       },
       {
         id: 'E2-P5',
@@ -181,21 +113,15 @@ export const CURATED_EDITIONS = [
         startWord: 'VOICE',
         targetWord: 'SHAPE',
         par: 3,
-        tray: [
-          { letters: 'LS', flipped: true },  // SL -> SLICE
-          { letters: 'OP', flipped: false }, // OP -> SLOPE
-          { letters: 'AH', flipped: true },  // HA -> SHAPE
-          { letters: 'ID', flipped: false },
-          { letters: 'GR', flipped: false },
-          { letters: 'NT', flipped: false },
-        ],
+        tray: ['LS', 'OP', 'AH', 'ID', 'GR', 'NT'],
       },
     ],
   },
   {
     number: 3,
+    mode: 'edition',
     title: 'Collector Sheet',
-    subtitle: 'Deep ink chains & deceptive decoys',
+    subtitle: 'Deep ink chains & deceptive brass decoys',
     proofs: [
       {
         id: 'E3-P1',
@@ -203,14 +129,7 @@ export const CURATED_EDITIONS = [
         startWord: 'GLASS',
         targetWord: 'BLEND',
         par: 3,
-        tray: [
-          { letters: 'RB', flipped: true },  // BR -> BRASS
-          { letters: 'LE', flipped: false }, // LE -> BLESS
-          { letters: 'DN', flipped: true },  // ND -> BLEND
-          { letters: 'VE', flipped: false },
-          { letters: 'WE', flipped: false },
-          { letters: 'CH', flipped: false },
-        ],
+        tray: ['RB', 'LE', 'DN', 'VE', 'WE', 'CH'],
       },
       {
         id: 'E3-P2',
@@ -218,14 +137,7 @@ export const CURATED_EDITIONS = [
         startWord: 'CROWN',
         targetWord: 'BLINK',
         par: 3,
-        tray: [
-          { letters: 'LB', flipped: true },  // BL -> BLOWN
-          { letters: 'CK', flipped: false }, // CK -> BLOCK
-          { letters: 'NI', flipped: true },  // IN -> BLINK
-          { letters: 'OD', flipped: false },
-          { letters: 'EN', flipped: false },
-          { letters: 'AR', flipped: false },
-        ],
+        tray: ['LB', 'CK', 'NI', 'OD', 'EN', 'AR'],
       },
       {
         id: 'E3-P3',
@@ -233,14 +145,7 @@ export const CURATED_EDITIONS = [
         startWord: 'DREAM',
         targetWord: 'WHEEL',
         par: 3,
-        tray: [
-          { letters: 'TS', flipped: true },  // ST -> STEAM
-          { letters: 'EL', flipped: false }, // EL -> STEEL
-          { letters: 'HW', flipped: true },  // WH -> WHEEL
-          { letters: 'RE', flipped: false },
-          { letters: 'AL', flipped: false },
-          { letters: 'MY', flipped: false },
-        ],
+        tray: ['TS', 'EL', 'HW', 'RE', 'AL', 'MY'],
       },
       {
         id: 'E3-P4',
@@ -248,14 +153,7 @@ export const CURATED_EDITIONS = [
         startWord: 'CHARM',
         targetWord: 'STAND',
         par: 3,
-        tray: [
-          { letters: 'KL', flipped: true },  // LK -> CHALK
-          { letters: 'ST', flipped: false }, // ST -> STALK
-          { letters: 'DN', flipped: true },  // ND -> STAND
-          { letters: 'RS', flipped: false },
-          { letters: 'PR', flipped: false },
-          { letters: 'VE', flipped: false },
-        ],
+        tray: ['KL', 'ST', 'DN', 'RS', 'PR', 'VE'],
       },
       {
         id: 'E3-P5',
@@ -263,14 +161,7 @@ export const CURATED_EDITIONS = [
         startWord: 'LIGHT',
         targetWord: 'RIVER',
         par: 3,
-        tray: [
-          { letters: 'IR', flipped: true },  // RI -> RIGHT
-          { letters: 'VE', flipped: false }, // VE -> RIVET
-          { letters: 'RE', flipped: true },  // ER -> RIVER
-          { letters: 'FI', flipped: false },
-          { letters: 'RS', flipped: false },
-          { letters: 'ST', flipped: false },
-        ],
+        tray: ['IR', 'VE', 'RE', 'FI', 'RS', 'ST'],
       },
     ],
   },
@@ -278,7 +169,7 @@ export const CURATED_EDITIONS = [
 
 const DECOY_BANK = ['ST', 'RE', 'AN', 'CH', 'PL', 'OR', 'EL', 'AR', 'NT', 'SH', 'TR', 'AL', 'IN', 'ER', 'OW'];
 
-/** Build a playable proof instance from a proof template. */
+/** Build a playable proof instance with immutable-face brass slugs. */
 export function instantiateProof(template, index) {
   return {
     index,
@@ -287,19 +178,20 @@ export function instantiateProof(template, index) {
     startWord: template.startWord,
     targetWord: template.targetWord,
     par: template.par,
-    tray: buildTray(template.tray),
+    tray: template.tray.map((faceA, idx) => createBrassSlug(idx + 1, faceA, idx)),
   };
 }
 
-/** Deterministically generate a verified 5-proof edition for any editionNumber >= 4. */
-export function generateSeededEdition(editionNumber) {
-  const rng = createSeededRng(editionNumber * 7919 + 104729);
+/** Deterministically generate a verified 5-proof edition for any numeric seed. */
+export function generateSeededEdition(editionNumber, opts = {}) {
+  const numericSeed = opts.seedValue ?? (editionNumber * 7919 + 104729);
+  const rng = createSeededRng(numericSeed);
   const proofs = [];
   const usedPairs = new Set();
   const pool = [...CORE_WORDS];
 
   let guard = 0;
-  while (proofs.length < 5 && guard < 400) {
+  while (proofs.length < 5 && guard < 450) {
     guard++;
     const startWord = pool[Math.floor(rng() * pool.length)];
     const targetWord = pool[Math.floor(rng() * pool.length)];
@@ -310,34 +202,29 @@ export function generateSeededEdition(editionNumber) {
     const path = findShortestOverprintPath(startWord, targetWord, CORE_WORDS, desiredPar);
     if (!path || path.length < 3) continue;
 
-    const traySpecs = path.map((step, i) => {
-      const shouldFlip = (i + proofs.length) % 2 === 0 && step.slug[0] !== step.slug[1];
-      return {
-        letters: shouldFlip ? step.slug[1] + step.slug[0] : step.slug,
-        flipped: shouldFlip,
-      };
+    const trayFaces = path.map((step, i) => {
+      const flipStart = (i + proofs.length) % 2 === 0 && step.slug[0] !== step.slug[1];
+      return flipStart ? step.slug[1] + step.slug[0] : step.slug;
     });
 
-    const slugLettersSet = new Set(traySpecs.map((s) => s.letters));
-    for (let d = 0; d < DECOY_BANK.length && traySpecs.length < 6; d++) {
+    const slugLettersSet = new Set(trayFaces);
+    for (let d = 0; d < DECOY_BANK.length && trayFaces.length < 6; d++) {
       const pick = DECOY_BANK[(Math.floor(rng() * DECOY_BANK.length) + d) % DECOY_BANK.length];
       if (!slugLettersSet.has(pick) && !slugLettersSet.has(pick[1] + pick[0])) {
         slugLettersSet.add(pick);
-        traySpecs.push({ letters: pick, flipped: rng() > 0.5 });
+        trayFaces.push(pick);
       }
     }
 
-    // Shuffle tray deterministically
-    for (let i = traySpecs.length - 1; i > 0; i--) {
+    for (let i = trayFaces.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
-      [traySpecs[i], traySpecs[j]] = [traySpecs[j], traySpecs[i]];
+      [trayFaces[i], trayFaces[j]] = [trayFaces[j], trayFaces[i]];
     }
 
-    const testTray = buildTray(traySpecs);
+    const testTray = trayFaces.map((faceA, idx) => createBrassSlug(idx + 1, faceA, idx));
     const verified = findPathWithTray(startWord, targetWord, testTray, path.length, [startWord]);
     if (!verified || verified.length !== path.length) continue;
 
-    // Ensure it isn't trivially solved in fewer moves using decoys
     const shorter = path.length > 2 ? findPathWithTray(startWord, targetWord, testTray, path.length - 1, [startWord]) : null;
     if (shorter) continue;
 
@@ -349,11 +236,10 @@ export function generateSeededEdition(editionNumber) {
       startWord,
       targetWord,
       par: path.length,
-      tray: traySpecs,
+      tray: trayFaces,
     });
   }
 
-  // Fallback to curated proof templates if RNG guard is reached
   while (proofs.length < 5) {
     const fallback = CURATED_EDITIONS[proofs.length % CURATED_EDITIONS.length].proofs[proofs.length];
     proofs.push({ ...fallback, id: `E${editionNumber}-P${proofs.length + 1}` });
@@ -361,8 +247,9 @@ export function generateSeededEdition(editionNumber) {
 
   return {
     number: editionNumber,
-    title: `Press Edition #${editionNumber}`,
-    subtitle: 'Seeded offline broadsheet edition',
+    mode: opts.mode ?? 'seeded',
+    title: opts.title ?? `Press Edition #${editionNumber}`,
+    subtitle: opts.subtitle ?? 'Seeded offline broadsheet edition',
     proofs: proofs.map((p, i) => instantiateProof(p, i)),
   };
 }
@@ -374,10 +261,26 @@ export function loadEdition(editionNumber) {
   if (curated) {
     return {
       number: curated.number,
+      mode: 'edition',
       title: curated.title,
       subtitle: curated.subtitle,
       proofs: curated.proofs.map((p, i) => instantiateProof(p, i)),
     };
   }
   return generateSeededEdition(num);
+}
+
+/** Deterministic offline Daily Press edition keyed to a YYYY-MM-DD calendar date. */
+export function loadDailyEdition(dateStr = '2026-12-05') {
+  let hash = 2166136261;
+  for (let i = 0; i < dateStr.length; i++) {
+    hash ^= dateStr.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return generateSeededEdition(99, {
+    seedValue: hash >>> 0,
+    mode: 'daily',
+    title: `Daily Press · ${dateStr}`,
+    subtitle: 'Offline daily broadsheet — same seed for every typesetter',
+  });
 }

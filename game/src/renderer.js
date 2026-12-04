@@ -1,7 +1,9 @@
-// Tactile letterpress DOM renderer for OVERPRINT.
-// Designed for instant at-a-glance readability at 1280x800 and when shrunk into contact sheets.
+// Tactile 3D letterpress DOM + SVG renderer for OVERPRINT.
+// Zero external assets; structured for crisp legibility at 1280x800 and contact-sheet sizes.
 
-import { evaluatePlacement, rankForEdition, WINDOW_COUNT } from './press-rules.js';
+import { evaluatePlacement, multiplierForStreak, rankForEdition, WINDOW_COUNT } from './press-rules.js';
+import { createImpressionLeverSvg, createPressArchSvg, createWaxSealSvg } from './press-svg.js';
+import { RARE_LETTERS } from './lexicon.js';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -16,13 +18,32 @@ function renderMasthead(state, actions) {
   const brand = el('div', 'brand-lockup');
   const mark = el('span', 'brand-mark', 'OP');
   const titleWrap = el('div', 'brand-titles');
+  const modeTag = state.edition.mode === 'daily'
+    ? state.edition.title
+    : `Edition #${state.edition.number} · ${state.edition.title}`;
   titleWrap.append(
     el('h1', 'brand-name', 'OVERPRINT'),
-    el('span', 'brand-tag', `Edition #${state.edition.number} · ${state.edition.title}`),
+    el('span', 'brand-tag', modeTag),
   );
   brand.append(mark, titleWrap);
 
-  const progress = el('div', 'proof-meter');
+  // Edition & Daily Mode Switcher + 5-Proof Pip Bar
+  const centerGroup = el('div', 'masthead-center');
+  const modePills = el('div', 'mode-pills');
+  const modes = [
+    { key: 'ed1', label: 'Ed. 1', active: state.edition.mode === 'edition' && state.edition.number === 1, fn: () => actions.startEditionNumber(1) },
+    { key: 'ed2', label: 'Ed. 2', active: state.edition.mode === 'edition' && state.edition.number === 2, fn: () => actions.startEditionNumber(2) },
+    { key: 'ed3', label: 'Ed. 3', active: state.edition.mode === 'edition' && state.edition.number === 3, fn: () => actions.startEditionNumber(3) },
+    { key: 'daily', label: 'Daily Press', active: state.edition.mode === 'daily', fn: actions.startDailyEdition },
+  ];
+  for (const m of modes) {
+    const btn = el('button', `mode-pill${m.active ? ' mode-pill-active' : ''}`, m.label);
+    btn.type = 'button';
+    btn.id = `btn-mode-${m.key}`;
+    btn.addEventListener('click', m.fn);
+    modePills.append(btn);
+  }
+
   const pips = el('div', 'proof-pips');
   for (let i = 0; i < state.edition.proofs.length; i++) {
     const completed = state.completedProofs[i];
@@ -39,10 +60,7 @@ function renderMasthead(state, actions) {
     }
     pips.append(pip);
   }
-  const meterLabel = state.screen === 'end'
-    ? '5 / 5 Proofs Printed'
-    : `Proof ${state.proofIndex + 1} / ${state.edition.proofs.length}`;
-  progress.append(pips, el('span', 'meter-label', meterLabel));
+  centerGroup.append(modePills, pips);
 
   const hud = el('div', 'hud-pills');
   const scorePill = el('div', 'hud-pill');
@@ -52,107 +70,56 @@ function renderMasthead(state, actions) {
   const stars = state.completedProofs.filter((p) => p?.parStar).length;
   starPill.append(el('span', 'hud-key', 'PAR ★'), el('strong', 'hud-val', `${stars}/${state.edition.proofs.length}`));
 
-  const helpBtn = el('button', 'icon-btn', '? Rules');
+  const helpBtn = el('button', 'icon-btn icon-btn-accent', '? Rules & Solver');
   helpBtn.type = 'button';
-  helpBtn.title = 'Show Rules & Controls (?)';
+  helpBtn.id = 'btn-rules';
   helpBtn.addEventListener('click', actions.toggleRules);
 
   const muteBtn = el('button', 'icon-btn', state.muted ? 'Muted' : 'Sound');
   muteBtn.type = 'button';
-  muteBtn.title = 'Toggle Press Sound';
   muteBtn.addEventListener('click', actions.toggleMute);
 
   hud.append(scorePill, starPill, helpBtn, muteBtn);
-  bar.append(brand, progress, hud);
+  bar.append(brand, centerGroup, hud);
   return bar;
 }
 
-function renderStartSpread(state, actions) {
-  const spread = el('main', 'start-spread');
+function renderQuickRuleRibbon(actions) {
+  const ribbon = el('div', 'quick-ribbon');
 
-  // Left hero: Title, live press-bed visual diagram, and Start CTA
-  const hero = el('section', 'panel hero-panel');
-  hero.append(
-    el('div', 'kicker-pill', 'ORIGINAL REVERSIBLE LETTERPRESS WORD GAME'),
-    el('h2', 'hero-headline', 'Stamp 2-letter brass slugs. Flip them to morph every word.'),
-    el('p', 'hero-lead', 'Morph each 5-letter Start Word into the Target Word within Par using reversible brass type slugs across four 2-slot windows.'),
+  const textCol = el('div', 'ribbon-copy');
+  textCol.append(
+    el('span', 'ribbon-kicker', 'HOW OVERPRINT WORKS'),
+    el('span', 'ribbon-desc', 'Pick a brass slug [1–7], press R / ⇄ to flip Face A ⇄ Face B, slide Slots 1–4, and stamp valid 5-letter words to match Target.'),
   );
 
-  const diagram = el('div', 'example-press');
-  diagram.append(el('div', 'example-caption', 'HOW ONE OVERPRINT WORKS'));
-
-  const exRow = el('div', 'example-chain');
-  const startBadge = el('div', 'ex-word');
+  // 100% mathematically accurate visual example: STONE (O,N at 3-4) + A|R (Face B of R|A) -> STARE
+  const ex = el('div', 'ribbon-example');
+  const wBefore = el('div', 'mini-word');
   'STONE'.split('').forEach((ch, idx) => {
-    const t = el('span', idx === 2 || idx === 3 ? 'ex-tile ex-hot' : 'ex-tile', ch);
-    startBadge.append(t);
+    wBefore.append(el('span', idx === 2 || idx === 3 ? 'mini-tile mini-hot' : 'mini-tile', ch));
   });
 
-  const slugDemo = el('div', 'ex-slug-box');
-  slugDemo.append(
-    el('span', 'ex-slug-pill', '[ R | A ]'),
-    el('span', 'ex-flip-arrow', '⇄ Flip [R] → [ A | R ]'),
+  const slugBadge = el('div', 'mini-slug-badge');
+  slugBadge.append(
+    el('span', 'mini-slug-face', 'R|A ⇄ A|R'),
+    el('span', 'mini-slug-slot', 'Slots 3–4'),
   );
 
-  const outBadge = el('div', 'ex-word');
+  const wAfter = el('div', 'mini-word');
   'STARE'.split('').forEach((ch, idx) => {
-    const t = el('span', idx === 2 || idx === 3 ? 'ex-tile ex-inked' : 'ex-tile', ch);
-    outBadge.append(t);
+    wAfter.append(el('span', idx === 2 || idx === 3 ? 'mini-tile mini-inked' : 'mini-tile', ch));
   });
 
-  exRow.append(startBadge, el('span', 'ex-op', '+'), slugDemo, el('span', 'ex-op', '→'), outBadge);
-  diagram.append(exRow);
-  hero.append(diagram);
+  ex.append(wBefore, el('span', 'mini-op', '+'), slugBadge, el('span', 'mini-op', '→'), wAfter);
 
-  const ctaRow = el('div', 'cta-row');
-  const startBtn = el('button', 'btn-primary btn-lg', `START EDITION #${state.edition.number} →`);
-  startBtn.type = 'button';
-  startBtn.id = 'btn-start-edition';
-  startBtn.addEventListener('click', actions.startEdition);
+  const hideBtn = el('button', 'ribbon-close', '×');
+  hideBtn.type = 'button';
+  hideBtn.title = 'Hide Quick Guide';
+  hideBtn.addEventListener('click', actions.toggleQuickRibbon);
 
-  const nextSeedBtn = el('button', 'btn-secondary', 'Try Seeded Edition #4');
-  nextSeedBtn.type = 'button';
-  nextSeedBtn.addEventListener('click', () => actions.startSeededEdition(4));
-
-  ctaRow.append(startBtn, nextSeedBtn);
-  hero.append(ctaRow);
-
-  // Right manual card: Rules, Wordplay Twist, and Controls
-  const manual = el('aside', 'panel manual-panel');
-  manual.append(el('div', 'panel-head', 'PRINTSHOP MANUAL · RULES & CONTROLS'));
-
-  const rulesList = el('div', 'manual-list');
-  const items = [
-    ['1. Pick a Brass Slug', 'Choose any 2-letter slug from your tray (Click or keys 1–7). Each slug stamps once per proof.'],
-    ['2. Flip the Reversible Type', 'Press R (or right-click / ⇄) to reverse a slug’s letters ([L|A] ⇄ [A|L]). Essential for tricky bridges!'],
-    ['3. Slide & Stamp Over 2 Slots', 'Slide the carriage across windows 1–2, 2–3, 3–4, or 4–5 (←/→ or click) and press Enter / Stamp to overwrite both letters into a valid word.'],
-    ['4. Beat Par & Score Bonuses', 'Change both letters for +30 Double-Ink, use Flipped slugs for +25, and finish within Par for a ★ Star across all 5 Proofs.'],
-  ];
-  for (const [head, body] of items) {
-    const item = el('div', 'manual-item');
-    item.append(el('div', 'manual-item-title', head), el('div', 'manual-item-body', body));
-    rulesList.append(item);
-  }
-  manual.append(rulesList);
-
-  const keysStrip = el('div', 'keys-strip');
-  const keys = [
-    ['1–7', 'Select Slug'],
-    ['R', 'Flip Slug'],
-    ['← / →', 'Slide Window'],
-    ['Enter', 'Stamp'],
-    ['Z', 'Undo'],
-    ['H', 'Smart Hint'],
-  ];
-  for (const [k, label] of keys) {
-    const kItem = el('div', 'key-badge');
-    kItem.append(el('kbd', 'kbd-cap', k), el('span', 'kbd-desc', label));
-    keysStrip.append(kItem);
-  }
-  manual.append(keysStrip);
-
-  spread.append(hero, manual);
-  return spread;
+  ribbon.append(textCol, ex, hideBtn);
+  return ribbon;
 }
 
 function renderProofStrip(proofState) {
@@ -164,12 +131,16 @@ function renderProofStrip(proofState) {
   );
   panel.append(head);
 
-  const meta = el('div', 'proof-meta-title', proofState.title);
-  panel.append(meta);
+  const titleRow = el('div', 'strip-title-row');
+  titleRow.append(el('div', 'proof-meta-title', proofState.title));
+  const mult = multiplierForStreak(proofState.streak);
+  const streakBadge = el('span', proofState.streak >= 1 ? 'streak-pill streak-hot' : 'streak-pill',
+    proofState.streak >= 1 ? `STREAK ×${mult.toFixed(1)}` : 'STREAK ×1.0');
+  titleRow.append(streakBadge);
+  panel.append(titleRow);
 
   const list = el('div', 'strip-list');
 
-  // Row 0: Start word
   const startRow = el('div', 'strip-row strip-origin');
   startRow.append(
     el('span', 'strip-idx', '0'),
@@ -189,8 +160,8 @@ function renderProofStrip(proofState) {
       wordEl.append(c);
     });
 
-    const badgeText = step.flipped ? `${step.slugLetters} ⇄` : step.slugLetters;
-    const tag = el('span', step.changedCount === 2 ? 'strip-tag tag-double' : 'strip-tag', badgeText);
+    const faceNote = step.flipped ? `${step.slugLetters} (B⇄)` : `${step.slugLetters} (A)`;
+    const tag = el('span', step.changedCount === 2 ? 'strip-tag tag-double' : 'strip-tag', faceNote);
 
     row.append(el('span', 'strip-idx', String(idx + 1)), wordEl, tag);
     list.append(row);
@@ -202,7 +173,7 @@ function renderProofStrip(proofState) {
   const stampsLeft = proofState.tray.filter((s) => !s.used).length;
   stats.append(
     el('div', 'strip-stat', `Stamps: ${proofState.history.length} / Par ${proofState.par}`),
-    el('div', 'strip-stat', `Unused Slugs: ${stampsLeft}`),
+    el('div', 'strip-stat', `Flips: ${proofState.flipsUsed} · Left: ${stampsLeft}`),
   );
   panel.append(stats);
   return panel;
@@ -215,10 +186,14 @@ function renderPressBed(state, actions) {
   const selectedSlug = proofState.tray.find((s) => s.id === state.selectedSlugId && !s.used) ?? null;
   const evalRes = selectedSlug ? evaluatePlacement(proofState, selectedSlug, state.windowIndex) : null;
 
-  // 1. Target Rail
+  // 1. Target Proof Rail
   const targetBand = el('div', 'target-rail');
   const railLabel = el('div', 'rail-label');
-  railLabel.append(el('span', 'rail-title', 'TARGET PROOF'), el('span', 'rail-sub', 'Match all 5 letters to approve'));
+  const lockedSoFar = proofState.targetWord.split('').filter((ch, i) => proofState.currentWord[i] === ch).length;
+  railLabel.append(
+    el('span', 'rail-title', 'TARGET PROOF'),
+    el('span', 'rail-sub', `${lockedSoFar}/5 letters locked · Match all 5 to approve`),
+  );
   const targetTiles = el('div', 'target-tiles');
   proofState.targetWord.split('').forEach((ch, idx) => {
     const locked = proofState.currentWord[idx] === ch;
@@ -228,10 +203,11 @@ function renderPressBed(state, actions) {
   targetBand.append(railLabel, targetTiles);
   stage.append(targetBand);
 
-  // 2. Active Press Bed + Stamp Carriage
+  // 2. Mechanical Press Machine (Platen + SVG Arch + Tiles + Impression Lever)
+  const machineRow = el('div', 'machine-row');
   const bedWrap = el('div', 'press-bed-wrap');
+  bedWrap.append(createPressArchSvg(state.windowIndex, Boolean(evalRes?.ok)));
 
-  // Window selector tabs above bed
   const winTabs = el('div', 'window-tabs');
   for (let w = 0; w < WINDOW_COUNT; w++) {
     const isActive = state.windowIndex === w;
@@ -243,15 +219,14 @@ function renderPressBed(state, actions) {
   }
   bedWrap.append(winTabs);
 
-  // Carriage indicator sitting over the active 2 slots
   const carriageRow = el('div', 'carriage-row');
   for (let i = 0; i < 5; i++) {
     if (i === state.windowIndex) {
       const carriage = el('div', 'carriage-clamp');
       if (selectedSlug) {
         carriage.classList.add(evalRes?.ok ? 'carriage-valid' : 'carriage-warn');
-        const label = selectedSlug.flipped ? `${selectedSlug.letters[0]} | ${selectedSlug.letters[1]} ⇄` : `${selectedSlug.letters[0]} | ${selectedSlug.letters[1]}`;
-        carriage.append(el('span', 'carriage-letters', label));
+        const faceBadge = selectedSlug.isFlipped ? 'FACE B ⇄' : 'FACE A';
+        carriage.append(el('span', 'carriage-letters', `${selectedSlug.letters[0]} | ${selectedSlug.letters[1]} · ${faceBadge}`));
         const stampMiniBtn = el('button', 'carriage-stamp-btn', 'STAMP');
         stampMiniBtn.type = 'button';
         stampMiniBtn.addEventListener('click', actions.stampSelected);
@@ -268,7 +243,6 @@ function renderPressBed(state, actions) {
   }
   bedWrap.append(carriageRow);
 
-  // 5-letter Press Bed Tiles
   const bedTiles = el('div', `bed-tiles${state.shakeBed ? ' anim-shake' : ''}${state.thumpBed ? ' anim-thump' : ''}`);
   for (let i = 0; i < 5; i++) {
     const inWin = i === state.windowIndex || i === state.windowIndex + 1;
@@ -294,6 +268,9 @@ function renderPressBed(state, actions) {
     } else if (isLocked) {
       tile.append(el('span', 'bed-lock-dot', '✓'));
     }
+    if (RARE_LETTERS.has(displayChar)) {
+      tile.append(el('span', 'bed-rare-pip', '★'));
+    }
 
     tile.addEventListener('click', () => {
       const nextWin = Math.min(WINDOW_COUNT - 1, i === 4 ? 3 : i);
@@ -302,7 +279,21 @@ function renderPressBed(state, actions) {
     bedTiles.append(tile);
   }
   bedWrap.append(bedTiles);
-  stage.append(bedWrap);
+
+  // Pivoted SVG Impression Lever mounted beside platen
+  const leverBtn = el('button', `lever-dock${evalRes?.ok ? ' lever-ready' : ''}`);
+  leverBtn.type = 'button';
+  leverBtn.id = 'btn-lever-stamp';
+  leverBtn.disabled = !evalRes?.ok;
+  leverBtn.title = 'Pull Impression Lever to Stamp [Enter]';
+  leverBtn.addEventListener('click', actions.stampSelected);
+  leverBtn.append(
+    createImpressionLeverSvg(state.leverPulled, Boolean(evalRes?.ok)),
+    el('span', 'lever-caption', evalRes?.ok ? 'PULL' : 'LOCKED'),
+  );
+
+  machineRow.append(bedWrap, leverBtn);
+  stage.append(machineRow);
 
   // 3. Live Proof Reader Feedback Banner
   const feedback = el('div', 'feedback-banner');
@@ -315,24 +306,24 @@ function renderPressBed(state, actions) {
   } else if (selectedSlug && evalRes) {
     feedback.classList.add(evalRes.ok ? 'fb-good' : 'fb-warn');
     feedback.append(
-      el('span', 'fb-badge', evalRes.ok ? 'READY' : 'PREVIEW'),
+      el('span', 'fb-badge', evalRes.ok ? (evalRes.nextStreak >= 2 ? `COMBO ×${evalRes.streakMult.toFixed(1)}` : 'READY') : 'PREVIEW'),
       el('span', 'fb-text', evalRes.reason),
     );
   } else {
     feedback.classList.add('fb-info');
     feedback.append(
       el('span', 'fb-badge', 'PRESS'),
-      el('span', 'fb-text', 'Select a brass slug below (1–7), flip with [R], slide with [←/→], and press [Enter] to stamp.'),
+      el('span', 'fb-text', 'Select a brass slug below [1–7], flip with [R], slide [←/→], and pull lever [Enter].'),
     );
   }
   stage.append(feedback);
 
-  // 4. Brass Slug Tray
+  // 4. Compartmentalized Walnut Type Case (Immutable Dual-Face Display)
   const trayWrap = el('div', 'tray-section');
   const trayHead = el('div', 'tray-head');
   trayHead.append(
-    el('span', 'tray-title', 'BRASS SLUG TRAY (REVERSIBLE ⇄)'),
-    el('span', 'tray-tip', 'Click slug to arm · Click ⇄ or press R to flip letters'),
+    el('span', 'tray-title', 'WALNUT TYPE CASE · REVERSIBLE BRASS SLUGS'),
+    el('span', 'tray-tip', 'Every slug shows Face A & Face B · Click ⇄ or press R to flip'),
   );
   const trayGrid = el('div', 'slug-tray');
 
@@ -343,6 +334,7 @@ function renderPressBed(state, actions) {
     if (slug.used) card.classList.add('slug-used');
     if (isSelected) card.classList.add('slug-selected');
     if (isHintedSlug) card.classList.add('slug-hinted');
+    if (slug.isFlipped && !slug.used) card.classList.add('slug-flipped-card');
 
     const pickBtn = el('button', 'slug-pick-btn');
     pickBtn.type = 'button';
@@ -353,15 +345,31 @@ function renderPressBed(state, actions) {
       if (!slug.used) actions.flipSlugById(slug.id);
     });
 
-    const keyTag = el('span', 'slug-keycap', slug.keyHint);
-    const pair = el('span', 'slug-letters', `${slug.letters[0]} | ${slug.letters[1]}`);
-    const flipState = el('span', 'slug-state', slug.used ? 'INKED' : slug.flipped ? 'FLIPPED ⇄' : 'FACE A');
-    pickBtn.append(keyTag, pair, flipState);
+    if (slug.used) {
+      const originLabel = slug.stampedFlipped ? `B⇄ of ${slug.faceA}` : 'Face A';
+      pickBtn.append(
+        el('span', 'slug-keycap', `${slug.keyHint} · INKED`),
+        el('span', 'slug-letters', `${slug.stampedLetters[0]} | ${slug.stampedLetters[1]}`),
+        el('span', 'slug-state', originLabel),
+      );
+    } else {
+      const topLabel = slug.isFlipped ? `${slug.keyHint} · FACE B ⇄` : `${slug.keyHint} · FACE A`;
+      const altLabel = slug.isPalindromic
+        ? 'SAME BOTH'
+        : slug.isFlipped
+          ? `was A: ${slug.faceA}`
+          : `⇄ B: ${slug.faceB}`;
+      pickBtn.append(
+        el('span', 'slug-keycap', topLabel),
+        el('span', 'slug-letters', `${slug.letters[0]} | ${slug.letters[1]}`),
+        el('span', 'slug-state', altLabel),
+      );
+    }
 
     const flipBtn = el('button', 'slug-flip-btn', '⇄');
     flipBtn.type = 'button';
-    flipBtn.title = `Flip ${slug.letters} (R)`;
-    flipBtn.disabled = slug.used;
+    flipBtn.title = `Flip ${slug.faceA} ⇄ ${slug.faceB} (R)`;
+    flipBtn.disabled = slug.used || slug.isPalindromic;
     flipBtn.addEventListener('click', (ev) => {
       ev.stopPropagation();
       actions.flipSlugById(slug.id);
@@ -382,10 +390,10 @@ function renderPressBed(state, actions) {
   stampBtn.disabled = !evalRes?.ok;
   stampBtn.addEventListener('click', actions.stampSelected);
 
-  const flipBtn = el('button', 'btn-secondary', '⇄ Flip [R]');
+  const flipBtn = el('button', 'btn-secondary', '⇄ Flip Face [R]');
   flipBtn.type = 'button';
   flipBtn.id = 'btn-flip';
-  flipBtn.disabled = !selectedSlug;
+  flipBtn.disabled = !selectedSlug || selectedSlug.isPalindromic;
   flipBtn.addEventListener('click', () => selectedSlug && actions.flipSlugById(selectedSlug.id));
 
   const undoBtn = el('button', 'btn-secondary', '↶ Undo [Z]');
@@ -394,12 +402,12 @@ function renderPressBed(state, actions) {
   undoBtn.disabled = proofState.history.length === 0;
   undoBtn.addEventListener('click', actions.undoMove);
 
-  const hintBtn = el('button', 'btn-secondary', state.hintStage === 1 ? '💡 Hint: Show Slot [H]' : '💡 Hint [H]');
+  const hintBtn = el('button', 'btn-secondary', state.hintStage === 1 ? '💡 Show Slot [H]' : '💡 Smart Hint [H]');
   hintBtn.type = 'button';
   hintBtn.id = 'btn-hint';
   hintBtn.addEventListener('click', actions.requestHint);
 
-  const resetBtn = el('button', 'btn-ghost', '↺ Reset Proof');
+  const resetBtn = el('button', 'btn-ghost', '↺ Reset');
   resetBtn.type = 'button';
   resetBtn.addEventListener('click', actions.resetProof);
 
@@ -410,12 +418,18 @@ function renderPressBed(state, actions) {
 }
 
 function renderPlayStage(state, actions) {
+  const wrap = el('div', 'play-stage-wrap');
+  if (state.showQuickRibbon) {
+    wrap.append(renderQuickRuleRibbon(actions));
+  }
   const layout = el('main', 'play-grid');
   layout.append(renderProofStrip(state.proof), renderPressBed(state, actions));
+  wrap.append(layout);
+
   if (state.proofSolvedSummary) {
-    layout.append(renderProofSolvedOverlay(state, actions));
+    wrap.append(renderProofSolvedOverlay(state, actions));
   }
-  return layout;
+  return wrap;
 }
 
 function renderProofSolvedOverlay(state, actions) {
@@ -425,15 +439,16 @@ function renderProofSolvedOverlay(state, actions) {
   card.append(
     el('div', 'stamp-seal-inline', s.parStar ? 'APPROVED ★ AT PAR' : 'PROOF APPROVED'),
     el('h2', 'modal-title', `${s.startWord} → ${s.targetWord}`),
-    el('p', 'modal-sub', `Printed in ${s.stampsUsed} stamps (Par ${s.par}) · Chain: ${s.chain.join(' → ')}`),
+    el('p', 'modal-sub', `Printed in ${s.stampsUsed} stamps (Par ${s.par}) · ${s.chain.join(' → ')}`),
   );
 
   const breakdown = el('div', 'score-grid');
   const rows = [
     ['Base Proof', `+${s.breakdown.base}`],
     ['Par Bonus', `+${s.breakdown.parBonus}`],
-    ['Double-Ink Swaps', `+${s.breakdown.doubleInkBonus}`],
+    ['Double-Ink & Streak', `+${s.breakdown.doubleInkBonus}`],
     ['Flip Mastery', `+${s.breakdown.flipBonus}`],
+    ['Rare-Type Ink (J/K/Q/V/W/X/Z)', `+${s.breakdown.rareBonus}`],
     ['Proof Total', `${s.breakdown.total} pts`],
   ];
   for (const [k, v] of rows) {
@@ -464,16 +479,13 @@ function renderEndCertificate(state, actions) {
   const rank = rankForEdition(state.totalScore, stars, state.edition.proofs.length);
 
   const top = el('div', 'cert-header');
-  const seal = el('div', 'wax-seal');
-  seal.append(el('span', 'seal-grade', rank.grade), el('span', 'seal-sub', 'SEAL'));
-
   const titleGroup = el('div', 'cert-titles');
   titleGroup.append(
-    el('div', 'kicker-pill', `EDITION #${state.edition.number} · ${state.edition.title.toUpperCase()} COMPLETE`),
+    el('div', 'kicker-pill', `${state.edition.title.toUpperCase()} · EDITION COMPLETE`),
     el('h2', 'cert-rank', rank.title),
     el('p', 'cert-note', rank.note),
   );
-  top.append(titleGroup, seal);
+  top.append(titleGroup, createWaxSealSvg(rank.grade));
   cert.append(top);
 
   const metrics = el('div', 'cert-metrics');
@@ -490,7 +502,7 @@ function renderEndCertificate(state, actions) {
   }
   cert.append(metrics);
 
-  const folioHead = el('div', 'panel-head folio-head', 'EDITION PROOF FOLIO');
+  const folioHead = el('div', 'panel-head folio-head', 'EDITION PROOF FOLIO · COMPLETE WORD CHAINS');
   cert.append(folioHead);
 
   const folio = el('div', 'folio-table');
@@ -510,9 +522,13 @@ function renderEndCertificate(state, actions) {
   const nextEditionBtn = el('button', 'btn-primary btn-lg', `PLAY EDITION #${state.edition.number + 1} →`);
   nextEditionBtn.type = 'button';
   nextEditionBtn.id = 'btn-next-edition';
-  nextEditionBtn.addEventListener('click', () => actions.startSeededEdition(state.edition.number + 1));
+  nextEditionBtn.addEventListener('click', () => actions.startEditionNumber(state.edition.number + 1));
 
-  const replayBtn = el('button', 'btn-secondary', 'Replay This Edition');
+  const dailyBtn = el('button', 'btn-secondary', 'Play Daily Press');
+  dailyBtn.type = 'button';
+  dailyBtn.addEventListener('click', actions.startDailyEdition);
+
+  const replayBtn = el('button', 'btn-secondary', 'Replay Edition');
   replayBtn.type = 'button';
   replayBtn.addEventListener('click', actions.replayEdition);
 
@@ -520,35 +536,81 @@ function renderEndCertificate(state, actions) {
   copyBtn.type = 'button';
   copyBtn.addEventListener('click', actions.copyProofSheet);
 
-  actionsRow.append(nextEditionBtn, replayBtn, copyBtn);
+  actionsRow.append(nextEditionBtn, dailyBtn, replayBtn, copyBtn);
   cert.append(actionsRow);
 
   wrap.append(cert);
   return wrap;
 }
 
-function renderRulesModal(actions) {
+function renderRulesAndSolverModal(state, actions) {
   const backdrop = el('div', 'overlay-backdrop');
-  const card = el('div', 'modal-card rules-modal');
-  card.append(
-    el('div', 'panel-head', 'OVERPRINT · PRINTSHOP RULES'),
-    el('p', 'modal-sub', 'Morph the Start Word into the Target Word by stamping 2-letter reversible brass slugs across any of the 4 adjacent 2-slot windows.'),
-  );
-  const bullets = [
-    'Each brass slug stamps once per proof and overwrites 2 adjacent letters simultaneously.',
-    'Press R or click ⇄ to flip a slug’s letters ([L|A] ⇄ [A|L]) before stamping.',
-    'Every stamped result must be an unused 5-letter English word in the press lexicon.',
-    'Double-Ink (changing both letters in one stamp) awards +30 bonus points.',
-    'Finish within Par for a ★ Star; use Undo (Z) or adaptive Smart Hint (H) anytime.',
-  ];
-  const ul = el('ul', 'rules-ul');
-  bullets.forEach((b) => ul.append(el('li', '', b)));
-  card.append(ul);
+  const card = el('div', 'modal-card rules-modal-wide');
 
+  const head = el('div', 'panel-head');
+  head.append(
+    el('span', '', `OVERPRINT MANUAL · ${state.proof.startWord} → ${state.proof.targetWord} (PAR ${state.proof.par})`),
+    el('span', 'par-pill', '3,649 WORDS OFFLINE'),
+  );
+  card.append(head);
+
+  const cols = el('div', 'rules-two-col');
+
+  // Left: Rules & Scoring
+  const left = el('div', 'rules-col');
+  left.append(el('div', 'rules-subhead', 'Rules, Reversible Slugs & Combos'));
+  const bullets = [
+    ['Dual-Face Brass Slugs', 'Every slug has Face A & Face B (e.g. R|A ⇄ A|R). Flip anytime with [R], ⇄, or right-click.'],
+    ['2-Slot Overprint', 'Slide across Slots 1–2, 2–3, 3–4, or 4–5 and pull the lever [Enter] to overwrite both letters into an unused word.'],
+    ['Double-Ink Streak', 'Chain stamps that overwrite both letters to build ×1.5 and ×2.0 combo multipliers (+45 / +60 pts).'],
+    ['Rare-Type Ink & Par', 'Inking J, K, Q, V, W, X, or Z scores +20 Rare Ink; solving within Par awards a ★ Star.'],
+  ];
+  bullets.forEach(([t, d]) => {
+    const item = el('div', 'manual-item');
+    item.append(el('div', 'manual-item-title', t), el('div', 'manual-item-body', d));
+    left.append(item);
+  });
+
+  // Right: Live BFS Solver Insight for current proof
+  const right = el('div', 'rules-col solver-box');
+  right.append(el('div', 'rules-subhead', `Live BFS Solver · ${state.proof.currentWord} → ${state.proof.targetWord}`));
+  const hintData = state.activeHint;
+  if (hintData?.solvable && hintData.path?.length) {
+    right.append(el('div', 'solver-status solver-ok', `Optimal path found: ${hintData.path.length} stamps remaining`));
+    const stepsList = el('div', 'solver-steps');
+    hintData.path.forEach((step, idx) => {
+      const slug = state.proof.tray.find((s) => s.id === step.slugId);
+      const sRow = el('div', 'solver-step-row');
+      const flipNote = step.targetFlipped ? `Flip ${slug?.faceA} → ${step.letters} (B⇄)` : `${step.letters} (Face A)`;
+      sRow.append(
+        el('span', 'solver-num', String(idx + 1)),
+        el('span', 'solver-desc', `Slug #${slug?.keyHint} [${flipNote}] @ Slots ${step.windowIndex + 1}–${step.windowIndex + 2}`),
+        el('strong', 'solver-word', `→ ${step.nextWord}`),
+      );
+      stepsList.append(sRow);
+    });
+    right.append(stepsList);
+  } else {
+    right.append(el('div', 'solver-status', 'Press [H] during play for adaptive step-by-step solver guidance, or Reset/Undo from any dead end.'));
+  }
+
+  const keysRow = el('div', 'keys-strip');
+  [['1–7', 'Slug'], ['R', 'Flip'], ['←/→', 'Slide'], ['Enter', 'Stamp'], ['Z', 'Undo'], ['H', 'Hint']].forEach(([k, lbl]) => {
+    const kb = el('div', 'key-badge');
+    kb.append(el('kbd', 'kbd-cap', k), el('span', 'kbd-desc', lbl));
+    keysRow.append(kb);
+  });
+  right.append(keysRow);
+
+  cols.append(left, right);
+  card.append(cols);
+
+  const btnRow = el('div', 'modal-actions-row');
   const closeBtn = el('button', 'btn-primary', 'Back to Press [Esc]');
   closeBtn.type = 'button';
   closeBtn.addEventListener('click', actions.toggleRules);
-  card.append(closeBtn);
+  btnRow.append(closeBtn);
+  card.append(btnRow);
 
   backdrop.append(card);
   return backdrop;
@@ -558,14 +620,12 @@ function renderRulesModal(actions) {
 export function renderApp(root, state, actions) {
   root.replaceChildren();
   root.append(renderMasthead(state, actions));
-  if (state.screen === 'start') {
-    root.append(renderStartSpread(state, actions));
-  } else if (state.screen === 'play') {
-    root.append(renderPlayStage(state, actions));
-  } else {
+  if (state.screen === 'end') {
     root.append(renderEndCertificate(state, actions));
+  } else {
+    root.append(renderPlayStage(state, actions));
   }
   if (state.showRules) {
-    root.append(renderRulesModal(actions));
+    root.append(renderRulesAndSolverModal(state, actions));
   }
 }

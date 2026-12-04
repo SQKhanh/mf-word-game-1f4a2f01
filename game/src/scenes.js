@@ -1,8 +1,8 @@
-// Deterministic scene staging for screenshots (?shot=start|play|end&seed=1).
+// Deterministic scene stager (?shot=cover|flip|hint|end&seed=1) & proof state transitions.
 
 import { loadEdition } from './editions.js';
-import { applyOverprint, countLockedSlots, evaluatePlacement, flipSlug, scoreProof } from './press-rules.js';
-import { findPathWithTray } from './solver.js';
+import { countLockedSlots, evaluatePlacement, flipBrassSlug, scoreProof } from './press-rules.js';
+import { computeDynamicHint, findPathWithTray } from './solver.js';
 
 /** Build a fresh ProofState from an edition proof definition. */
 export function createProofState(proofDef) {
@@ -16,13 +16,16 @@ export function createProofState(proofDef) {
     usedWords: [proofDef.startWord],
     tray: proofDef.tray.map((s) => ({ ...s })),
     history: [],
+    streak: 0,
+    streakBonus: 0,
     flipsUsed: 0,
     doubleInks: 0,
+    rareBonus: 0,
     hintsUsed: 0,
   };
 }
 
-/** Apply one validated move directly onto a ProofState (used by gameplay & scenes). */
+/** Apply one validated move directly onto a ProofState, keeping tray & history consistent. */
 export function commitMoveOnProof(proofState, slugId, windowIndex) {
   const idx = proofState.tray.findIndex((s) => s.id === slugId);
   if (idx < 0) return null;
@@ -34,24 +37,44 @@ export function commitMoveOnProof(proofState, slugId, windowIndex) {
     currentWord: proofState.currentWord,
     usedWords: [...proofState.usedWords],
     tray: proofState.tray.map((s) => ({ ...s })),
+    streak: proofState.streak,
+    streakBonus: proofState.streakBonus,
     doubleInks: proofState.doubleInks,
     flipsUsed: proofState.flipsUsed,
+    rareBonus: proofState.rareBonus,
   };
 
-  proofState.tray[idx] = { ...slug, used: true };
+  proofState.tray[idx] = {
+    ...slug,
+    used: true,
+    stampedLetters: slug.letters,
+    stampedFlipped: slug.isFlipped,
+  };
   proofState.currentWord = check.nextWord;
   proofState.usedWords.push(check.nextWord);
-  if (check.changedCount === 2) proofState.doubleInks += 1;
-  if (slug.flipped) proofState.flipsUsed += 1;
+  proofState.streak = check.nextStreak;
+
+  if (check.changedCount === 2) {
+    proofState.doubleInks += 1;
+    if (check.nextStreak >= 2) {
+      proofState.streakBonus += Math.round(30 * (check.streakMult - 1));
+    }
+  }
+  if (slug.isFlipped) proofState.flipsUsed += 1;
+  proofState.rareBonus += check.rareBonus;
 
   proofState.history.push({
     word: check.nextWord,
     slugId: slug.id,
+    faceA: slug.faceA,
+    faceB: slug.faceB,
     slugLetters: slug.letters,
-    flipped: slug.flipped,
+    flipped: slug.isFlipped,
     windowIndex,
     changedCount: check.changedCount,
     changedIndices: check.changedIndices,
+    streakAfter: check.nextStreak,
+    rareBonus: check.rareBonus,
     lockedCount: countLockedSlots(check.nextWord, proofState.targetWord),
     snapshot: prevSnapshot,
   });
@@ -65,8 +88,8 @@ function solveProofCleanly(proofDef) {
   if (!path) return null;
   for (const step of path) {
     const slugIdx = ps.tray.findIndex((s) => s.id === step.slugId);
-    if (step.needFlip) {
-      ps.tray[slugIdx] = flipSlug(ps.tray[slugIdx]);
+    if (ps.tray[slugIdx].isFlipped !== step.targetFlipped) {
+      ps.tray[slugIdx] = flipBrassSlug(ps.tray[slugIdx]);
     }
     commitMoveOnProof(ps, step.slugId, step.windowIndex);
   }
@@ -75,6 +98,8 @@ function solveProofCleanly(proofDef) {
     par: ps.par,
     flipsUsed: ps.flipsUsed,
     doubleInks: ps.doubleInks,
+    streakBonus: ps.streakBonus,
+    rareBonus: ps.rareBonus,
     hintsUsed: 0,
   });
   return {
@@ -85,18 +110,19 @@ function solveProofCleanly(proofDef) {
     stampsUsed: ps.history.length,
     flipsUsed: ps.flipsUsed,
     doubleInks: ps.doubleInks,
+    rareBonus: ps.rareBonus,
     parStar: breakdown.parStar,
     chain: [ps.startWord, ...ps.history.map((h) => h.word)],
     breakdown,
   };
 }
 
-/** Stage ?shot=start|play|end cleanly through real game rules. */
+/** Stage ?shot=cover|flip|hint|end cleanly through real game rules. */
 export function buildShotState(shotName, seed = 1) {
   const edition = loadEdition(seed);
   const base = {
     edition,
-    screen: 'start',
+    screen: 'play',
     proofIndex: 0,
     proof: createProofState(edition.proofs[0]),
     completedProofs: [],
@@ -107,52 +133,88 @@ export function buildShotState(shotName, seed = 1) {
     activeHint: null,
     statusAlert: null,
     proofSolvedSummary: null,
+    showQuickRibbon: true,
     showRules: false,
     muted: false,
     shakeBed: false,
     thumpBed: false,
+    leverPulled: false,
     copiedSheet: false,
   };
 
-  if (shotName !== 'play' && shotName !== 'end') {
-    return base;
-  }
-
-  if (shotName === 'play') {
-    // Complete Proofs 1 & 2, then stage Proof 3 (BREAD -> BLINK) mid-chain with live Double-Ink preview
+  if (shotName === 'flip') {
     const completed = [solveProofCleanly(edition.proofs[0]), solveProofCleanly(edition.proofs[1])];
     const totalScore = completed.reduce((sum, item) => sum + item.breakdown.total, 0);
     const p3 = createProofState(edition.proofs[2]);
-
-    // Step 1: flip KA -> AK and stamp at window 3 -> BREAK
-    p3.tray[0] = flipSlug(p3.tray[0]);
+    // Step 1: Flip KA -> AK (Face B) and stamp at Slots 4-5 -> BREAK
+    p3.tray[0] = flipBrassSlug(p3.tray[0]);
     commitMoveOnProof(p3, p3.tray[0].id, 3);
-    // Step 2: stamp IC at window 2 -> BRICK
+    // Step 2: Stamp IC (Face A) at Slots 3-4 -> BRICK
     commitMoveOnProof(p3, p3.tray[1].id, 2);
-    // Step 3 (hovered preview): flip OL -> LO and hover over window 1 -> BLOCK (+30 Double-Ink, +2 locks!)
-    p3.tray[2] = flipSlug(p3.tray[2]);
-
+    // Step 3 (Preview): Flip OL -> LO (Face B) and clamp on Slots 2-3 -> BLOCK (x2.0 Double-Ink Combo!)
+    p3.tray[2] = flipBrassSlug(p3.tray[2]);
     return {
       ...base,
-      screen: 'play',
       proofIndex: 2,
       proof: p3,
       completedProofs: completed,
       totalScore,
       selectedSlugId: p3.tray[2].id,
       windowIndex: 1,
+      showQuickRibbon: false,
     };
   }
 
-  // 'end': solve all 5 proofs cleanly via real game rules
-  const completedAll = edition.proofs.map((p) => solveProofCleanly(p));
-  const totalScore = completedAll.reduce((sum, item) => sum + item.breakdown.total, 0);
+  if (shotName === 'hint') {
+    const completed = [
+      solveProofCleanly(edition.proofs[0]),
+      solveProofCleanly(edition.proofs[1]),
+      solveProofCleanly(edition.proofs[2]),
+    ];
+    const totalScore = completed.reduce((sum, item) => sum + item.breakdown.total, 0);
+    const p4 = createProofState(edition.proofs[3]);
+    const hint = computeDynamicHint(p4);
+    return {
+      ...base,
+      proofIndex: 3,
+      proof: p4,
+      completedProofs: completed,
+      totalScore,
+      selectedSlugId: hint.move?.slugId ?? p4.tray[0].id,
+      windowIndex: hint.move?.windowIndex ?? 0,
+      hintStage: 2,
+      activeHint: hint,
+      showQuickRibbon: false,
+      showRules: true,
+    };
+  }
+
+  if (shotName === 'end') {
+    const completedAll = edition.proofs.map((p) => solveProofCleanly(p));
+    const totalScore = completedAll.reduce((sum, item) => sum + item.breakdown.total, 0);
+    return {
+      ...base,
+      screen: 'end',
+      proofIndex: edition.proofs.length - 1,
+      proof: createProofState(edition.proofs[edition.proofs.length - 1]),
+      completedProofs: completedAll,
+      totalScore,
+      showQuickRibbon: false,
+    };
+  }
+
+  // Default & 'cover': Edition 1 Proof I (STONE -> FLAME) mid-chain with Quick-Rule Ribbon!
+  const p1 = createProofState(edition.proofs[0]);
+  // Step 1: Flip RA -> AR (Face B) and stamp at Slots 3-4 -> STARE
+  p1.tray[0] = flipBrassSlug(p1.tray[0]);
+  commitMoveOnProof(p1, p1.tray[0].id, 2);
+  // Step 2 (Preview): Select FL (Face A) over Slots 1-2 -> FLARE (4/5 Target Locked, x1.5 Streak!)
   return {
     ...base,
-    screen: 'end',
-    proofIndex: edition.proofs.length - 1,
-    proof: createProofState(edition.proofs[edition.proofs.length - 1]),
-    completedProofs: completedAll,
-    totalScore,
+    proofIndex: 0,
+    proof: p1,
+    selectedSlugId: p1.tray[1].id,
+    windowIndex: 0,
+    showQuickRibbon: true,
   };
 }

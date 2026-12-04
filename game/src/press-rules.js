@@ -1,6 +1,6 @@
-// Pure game rules, word overprint transforms, validation feedback, and scoring for OVERPRINT.
+// Immutable dual-face brass slug rules, streak combos, rare-type bonuses, and scoring.
 
-import { isValidWord } from './lexicon.js';
+import { isValidWord, RARE_LETTERS } from './lexicon.js';
 
 export const WORD_LENGTH = 5;
 export const WINDOW_COUNT = 4;
@@ -11,17 +11,46 @@ export const WINDOWS = [
   [3, 4],
 ];
 
-/** Return a flipped copy of a 2-letter slug (AB -> BA). */
-export function flipSlug(slug) {
-  const letters = slug.letters[1] + slug.letters[0];
+/** Create an immutable-face brass slug for a proof tray. */
+export function createBrassSlug(id, faceA, index) {
+  const cleanA = String(faceA).toUpperCase();
+  const faceB = cleanA[1] + cleanA[0];
   return {
-    ...slug,
-    letters,
-    flipped: slug.letters[0] === slug.letters[1] ? slug.flipped : !slug.flipped,
+    id,
+    faceA: cleanA,
+    faceB,
+    isPalindromic: cleanA[0] === cleanA[1],
+    isFlipped: false,
+    letters: cleanA,
+    used: false,
+    stampedLetters: null,
+    stampedFlipped: false,
+    keyHint: String(index + 1),
   };
 }
 
-/** Apply a 2-letter stamp over windowIndex (0..3) of a 5-letter word. */
+/** Toggle a brass slug between Face A and Face B (preserving faceA/faceB). */
+export function flipBrassSlug(slug) {
+  if (slug.isPalindromic) return { ...slug };
+  const nextFlipped = !slug.isFlipped;
+  return {
+    ...slug,
+    isFlipped: nextFlipped,
+    letters: nextFlipped ? slug.faceB : slug.faceA,
+  };
+}
+
+/** Alias kept for clean module compatibility. */
+export const flipSlug = flipBrassSlug;
+
+/** Return streak multiplier from consecutive Double-Ink count. */
+export function multiplierForStreak(streak) {
+  if (streak >= 2) return 2.0;
+  if (streak === 1) return 1.5;
+  return 1.0;
+}
+
+/** Stamp `slugLetters` over `windowIndex` (0..3) of a 5-letter word. */
 export function applyOverprint(word, slugLetters, windowIndex) {
   const chars = word.split('');
   const changedIndices = [];
@@ -54,12 +83,15 @@ export function evaluatePlacement(proofState, slug, windowIndex) {
     return {
       ok: false,
       code: 'NO_SLUG',
-      reason: 'Pick an unused brass slug from the tray (keys 1-7).',
+      reason: 'Select an unused brass slug from the type case (keys 1-7).',
       nextWord: proofState.currentWord,
       changedCount: 0,
       changedIndices: [],
       lockedCount: countLockedSlots(proofState.currentWord, proofState.targetWord),
       newlyLocked: 0,
+      nextStreak: proofState.streak ?? 0,
+      streakMult: multiplierForStreak(proofState.streak ?? 0),
+      rareBonus: 0,
       isTarget: false,
     };
   }
@@ -73,17 +105,29 @@ export function evaluatePlacement(proofState, slug, windowIndex) {
   const nextLocks = countLockedSlots(nextWord, proofState.targetWord);
   const newlyLocked = nextLocks - currentLocks;
   const isTarget = nextWord === proofState.targetWord;
+  const curStreak = proofState.streak ?? 0;
+  const nextStreak = changedCount === 2 ? curStreak + 1 : 0;
+  const streakMult = multiplierForStreak(nextStreak);
+
+  let newRareCount = 0;
+  for (const pos of changedIndices) {
+    if (RARE_LETTERS.has(nextWord[pos])) newRareCount++;
+  }
+  const rareBonus = newRareCount * 20;
 
   if (changedCount === 0) {
     return {
       ok: false,
       code: 'NO_CHANGE',
-      reason: `Both letters already match "${nextWord.slice(windowIndex, windowIndex + 2)}" — slide window or press [R] to flip.`,
+      reason: `Slots already read "${nextWord.slice(windowIndex, windowIndex + 2)}" — slide window or press [R] to flip.`,
       nextWord,
       changedCount,
       changedIndices,
       lockedCount: nextLocks,
       newlyLocked: 0,
+      nextStreak: curStreak,
+      streakMult: multiplierForStreak(curStreak),
+      rareBonus: 0,
       isTarget: false,
     };
   }
@@ -92,12 +136,15 @@ export function evaluatePlacement(proofState, slug, windowIndex) {
     return {
       ok: false,
       code: 'REPEATED_WORD',
-      reason: `"${nextWord}" is already printed on this proof sheet.`,
+      reason: `"${nextWord}" was already printed on this proof strip.`,
       nextWord,
       changedCount,
       changedIndices,
       lockedCount: nextLocks,
       newlyLocked,
+      nextStreak: curStreak,
+      streakMult: multiplierForStreak(curStreak),
+      rareBonus: 0,
       isTarget: false,
     };
   }
@@ -106,26 +153,33 @@ export function evaluatePlacement(proofState, slug, windowIndex) {
     return {
       ok: false,
       code: 'UNKNOWN_WORD',
-      reason: `"${nextWord}" is not in the press lexicon — try flipping [R] or another slot.`,
+      reason: `"${nextWord}" is not in the 3,600+ word press lexicon — try flipping [R] or sliding.`,
       nextWord,
       changedCount,
       changedIndices,
       lockedCount: nextLocks,
       newlyLocked,
+      nextStreak: curStreak,
+      streakMult: multiplierForStreak(curStreak),
+      rareBonus: 0,
       isTarget: false,
     };
   }
 
-  let reason = `Valid word "${nextWord}"`;
-  if (isTarget) {
-    reason = `Target matched: "${nextWord}" completes this proof!`;
-  } else if (changedCount === 2 && newlyLocked > 0) {
-    reason = `Valid "${nextWord}" · Double-Ink (+30) · +${newlyLocked} target lock`;
-  } else if (changedCount === 2) {
-    reason = `Valid "${nextWord}" · Double-Ink swap (+30)`;
-  } else if (newlyLocked > 0) {
-    reason = `Valid "${nextWord}" · +${newlyLocked} target letter locked`;
+  const tags = [];
+  if (changedCount === 2) {
+    const doublePts = Math.round(30 * streakMult);
+    tags.push(nextStreak >= 2 ? `Double-Ink ×${streakMult.toFixed(1)} (+${doublePts})` : `Double-Ink (+${doublePts})`);
   }
+  if (rareBonus > 0) tags.push(`Rare Ink (+${rareBonus})`);
+  if (newlyLocked > 0) tags.push(`+${newlyLocked} target lock`);
+
+  const faceLabel = slug.isFlipped ? `Face B ⇄` : `Face A`;
+  const reason = isTarget
+    ? `Target matched: "${nextWord}" via ${slug.letters} (${faceLabel}) completes proof!`
+    : tags.length > 0
+      ? `Valid "${nextWord}" · ${tags.join(' · ')}`
+      : `Valid "${nextWord}" via ${slug.letters} (${faceLabel})`;
 
   return {
     ok: true,
@@ -136,24 +190,28 @@ export function evaluatePlacement(proofState, slug, windowIndex) {
     changedIndices,
     lockedCount: nextLocks,
     newlyLocked,
+    nextStreak,
+    streakMult,
+    rareBonus,
     isTarget,
   };
 }
 
 /** Calculate proof score breakdown upon reaching the target word. */
-export function scoreProof({ stampsUsed, par, flipsUsed, doubleInks, hintsUsed }) {
+export function scoreProof({ stampsUsed, par, flipsUsed, doubleInks, streakBonus = 0, rareBonus = 0, hintsUsed = 0 }) {
   const base = 150;
   const parStar = stampsUsed <= par;
   const parBonus = parStar ? 100 : Math.max(0, 60 - (stampsUsed - par) * 25);
-  const doubleInkBonus = doubleInks * 30;
+  const doubleInkBonus = doubleInks * 30 + streakBonus;
   const flipBonus = flipsUsed > 0 ? 25 : 0;
   const hintPenalty = hintsUsed * 35;
-  const total = Math.max(50, base + parBonus + doubleInkBonus + flipBonus - hintPenalty);
+  const total = Math.max(50, base + parBonus + doubleInkBonus + flipBonus + rareBonus - hintPenalty);
   return {
     base,
     parBonus,
     doubleInkBonus,
     flipBonus,
+    rareBonus,
     hintPenalty,
     parStar,
     total,
@@ -162,14 +220,14 @@ export function scoreProof({ stampsUsed, par, flipsUsed, doubleInks, hintsUsed }
 
 /** Determine printer rank seal at the end of a 5-proof edition. */
 export function rankForEdition(totalScore, parStars, totalProofs) {
-  if (parStars === totalProofs && totalScore >= 1350) {
-    return { title: 'MASTER TYPESETTER', grade: 'S', note: 'Every proof printed at Par with brass finesse.' };
+  if (parStars === totalProofs && totalScore >= 1450) {
+    return { title: 'MASTER TYPESETTER', grade: 'S', note: 'Every proof printed at Par with double-ink brass mastery.' };
   }
-  if (parStars >= 3 || totalScore >= 1150) {
-    return { title: 'SENIOR COMPOSITOR', grade: 'A', note: 'Sharp overprints and steady ink control.' };
+  if (parStars >= 3 || totalScore >= 1200) {
+    return { title: 'SENIOR COMPOSITOR', grade: 'A', note: 'Sharp overprints and steady mechanical ink control.' };
   }
-  if (totalScore >= 850) {
-    return { title: 'JOURNEYMAN PRINTER', grade: 'B', note: 'Clean full edition off the press bed.' };
+  if (totalScore >= 900) {
+    return { title: 'JOURNEYMAN PRINTER', grade: 'B', note: 'Clean full edition pulled off the press bed.' };
   }
-  return { title: 'PRESS APPRENTICE', grade: 'C', note: 'Edition printed — replay for Par stars!' };
+  return { title: 'PRESS APPRENTICE', grade: 'C', note: 'Edition printed — replay to capture every Par star!' };
 }

@@ -33,7 +33,7 @@ function writeEntryDossier(destRoot: string): void {
     const dossierBytes = buildDossier(destRoot, GATE_CAPS);
     writeFileSync(join(destRoot, 'dossier.json'), dossierBytes);
     if (process.env.MAKEFUN_OUTPUT_DIR) {
-      console.log(`OVERPRINT dossier written (${dossierBytes.byteLength} bytes) to ${destRoot}`);
+      console.log(`OVERPRINT v2 dossier written (${dossierBytes.byteLength} bytes) to ${destRoot}`);
     }
   } catch (err) {
     if (err instanceof DossierError) {

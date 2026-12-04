@@ -1,19 +1,19 @@
-// Exact BFS tray solver, procedural path finder, and 2-stage dynamic hint engine.
+// Exact BFS tray solver, procedural path finder, and adaptive Smart Hint engine.
 
-import { applyOverprint, flipSlug, WINDOW_COUNT } from './press-rules.js';
 import { isValidWord } from './lexicon.js';
+import { applyOverprint, WINDOW_COUNT } from './press-rules.js';
 
 /**
- * Find the shortest winning move sequence using only unused slugs from `tray`
- * (allowing each slug to be used in its current or flipped orientation).
+ * Find the shortest winning move sequence using only unused slugs from `tray`.
+ * Returns steps with explicit `targetFlipped` (false = faceA, true = faceB)
+ * and `needFlip` relative to each slug's current orientation.
  */
 export function findPathWithTray(startWord, targetWord, tray, maxDepth = 6, blockedWords = []) {
   if (startWord === targetWord) return [];
   const available = tray.filter((s) => !s.used);
-  const initialMask = 0;
   const blocked = new Set(blockedWords);
 
-  const queue = [{ word: startWord, mask: initialMask, moves: [] }];
+  const queue = [{ word: startWord, mask: 0, moves: [] }];
   const visited = new Set([`${startWord}|0`]);
 
   let head = 0;
@@ -26,11 +26,11 @@ export function findPathWithTray(startWord, targetWord, tray, maxDepth = 6, bloc
       const slug = available[i];
       const nextMask = node.mask | (1 << i);
 
-      const orientations = slug.letters[0] === slug.letters[1]
-        ? [{ letters: slug.letters, needFlip: false }]
+      const orientations = slug.isPalindromic
+        ? [{ letters: slug.faceA, targetFlipped: false }]
         : [
-            { letters: slug.letters, needFlip: false },
-            { letters: flipSlug(slug).letters, needFlip: true },
+            { letters: slug.faceA, targetFlipped: false },
+            { letters: slug.faceB, targetFlipped: true },
           ];
 
       for (const opt of orientations) {
@@ -44,7 +44,8 @@ export function findPathWithTray(startWord, targetWord, tray, maxDepth = 6, bloc
           const move = {
             slugId: slug.id,
             letters: opt.letters,
-            needFlip: opt.needFlip,
+            targetFlipped: opt.targetFlipped,
+            needFlip: opt.targetFlipped !== slug.isFlipped,
             windowIndex: win,
             nextWord,
           };
@@ -63,9 +64,12 @@ export function findPathWithTray(startWord, targetWord, tray, maxDepth = 6, bloc
   return null;
 }
 
+/** Alias for semantic clarity in dossier source outline. */
+export const findOptimalTrayPath = findPathWithTray;
+
 /**
  * Find a shortest overprint path between two words over `coreWords`
- * (used by the procedural seeded edition generator).
+ * (used by the procedural Daily & Seeded edition generator).
  */
 export function findShortestOverprintPath(startWord, targetWord, coreWords, maxDepth = 4) {
   if (startWord === targetWord) return [];
@@ -107,7 +111,7 @@ export function findShortestOverprintPath(startWord, targetWord, coreWords, maxD
   return null;
 }
 
-/** Compute an adaptive 2-stage hint from the current press bed and remaining tray. */
+/** Compute an adaptive 2-stage hint plus full remaining optimal chain preview. */
 export function computeDynamicHint(proofState) {
   const path = findPathWithTray(
     proofState.currentWord,
@@ -119,12 +123,14 @@ export function computeDynamicHint(proofState) {
   if (!path || path.length === 0) {
     return {
       solvable: false,
-      message: 'Dead end with remaining slugs — press Undo (Z) or Reset to try another order.',
+      path: [],
+      message: 'Dead end with remaining slugs — press Undo (Z) or Reset to try another sequence.',
     };
   }
   return {
     solvable: true,
     move: path[0],
+    path,
     stepsLeft: path.length,
   };
 }
