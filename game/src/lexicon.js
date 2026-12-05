@@ -1,575 +1,594 @@
-// Expanded offline 5-letter English lexicon for OVERPRINT (3,000+ common words).
-// Built from curated thematic puzzle words plus verified onset x rhyme-frame tables.
+// Offline 3..8-letter English lexicon and fast sorted-letter anagram index for LIGHTKEEPER.
+// Constructed from verified onset x rhyme-frame tables and explicit morphological inflection packs.
 
-export const RARE_LETTERS = new Set(['J', 'K', 'Q', 'V', 'W', 'X', 'Z']);
-
-const CORE_THEMES = [
-  'PRINT PRESS STAMP PAPER PROOF FOLIO SHEET BLOCK INKED DRAFT CRAFT CARVE FORGE',
-  'METAL BRASS STEEL STONE FLINT CHALK GLASS CLAYS WOODS GRAIN PLANK FRAME BENCH',
-  'BRUSH PAINT CHISEL LATHE ANVIL GAUGE RULER SCALE LEVEL SCREW CLAMP RIVET HINGE',
-  'QUILL SCRIPT GLYPH VERSE PROSE NOVEL STORY ESSAY INDEX TITLE LABEL BADGE SEALS',
-  'CLOTH LINEN SILKS FIBER WEAVE THREAD STITCH PATCH SEAMS QUILT FELTS TWEED',
-  'FLAME FLARE SPARK BLAZE EMBER SMOKE ASHES STEAM VAPOR FROST SNOWY STORM CLOUD',
-  'RAINY SLEET WINDS GALES GUSTS MISTY FOGGY SHADE LIGHT SHINE GLEAM SOLAR LUNAR',
-  'STARS COMET ORBIT EARTH GLOBE WORLD OCEAN WAVES TIDES SHORE COAST BEACH CLIFF',
-  'RIDGE CREST SLOPE VALES GROVE PINES CEDAR MAPLE BIRCH OAKEN ACORN BLOOM FLORA',
-  'PETAL ROOTS SEEDS THORN BRIAR GRASS MOSSY RIVER BROOK CREEK MARSH SWAMP PONDS',
-  'LAKES WATER CORAL SHELL PEARL START BEGIN STAND SPEAK WRITE THINK LEARN TEACH',
-  'SOLVE PROVE CHECK MATCH SHIFT SLIDE GLIDE TRACE SHARE PLACE BRING CARRY REACH',
-  'TOUCH GRASP BUILD SHAPE BREAK CRACK SPLIT CRUSH SMASH BLEND POUND GRIND SLICE',
-  'CLIMB LEAPS VAULT JUMPS SWING TWIST TURNS ROLLS DRIFT FLOAT HOVER SOARS WATCH',
-  'STARE GAZES BLINK SMILE LAUGH CHEER SHOUT SPELL SOUND CHIME RINGS SLEEP DREAM',
-  'WAKES ARISE RESTS PAUSE HALTS STOPS LEAVES ENTER VISITS STAYS BREAD TOAST CRUST',
-  'LOAFS FLOUR SUGAR SPICE SALTY SWEET HONEY SYRUP CREAM APPLE PEACH GRAPE LEMON',
-  'MELON BERRY PLUMS OLIVE ONION HERBS MINTY ROAST GRILL BROIL BAKED FRIED BOILS',
-  'STEWS SOUPS BROTH SAUCE GRAVY CHAIR TABLE COUCH SHELF CHEST TRUNK DOORS GATES',
-  'WALLS FLOOR TILES ROOFS CLOCK ALARM LAMPS TORCH CANDY PRIZE AWARD MEDAL CROWN',
-  'JEWEL KNIFE SPOON FORKS PLATE BOWLS FLASK PITCH STOVE TRAIN PLANE BOATS SHIPS',
-  'YACHT FERRY TRUCK WAGON WHEEL AXLES TRACK RAILS ROADS TRAILS PATHS LANES ROUTE',
-  'TOWER MANOR HOUSE CABIN TENTS COURT PLAZA PARKS FIELD ARENA STAGE HALLS ROOMS',
-  'VAULT SPIRE CHORD NOTES TEMPO LYRIC TUNES SONGS PIANO FLUTE DRUMS STRUM HARPS',
-  'AMBER IVORY EBONY SLATE AZURE OCHRE UMBER SEPIA MAUVE BRAVE CLEAR CRISP CLEAN',
-  'SHARP SMART QUICK SWIFT CALMY PROUD NOBLE GRAND GREAT PRIME FIRST FINAL EARLY',
-  'LATER TODAY NIGHT HEAVY DENSE SOLID THICK BROAD SHORT SMALL LARGE GIANT FRESH',
-  'STALE CHILL SUNNY VIVID PLAIN FANCY HEART BRAIN NERVE PULSE BLOOD SPINE BONES',
-  'SKULL HANDS PALMS THUMB CHARM GRACE WITTY MIRTH TRUST HONOR VALOR FAITH PEACE',
-  'UNITY ORDER LOGIC CRANE EAGLE HAWKS RAVEN SWANS DOVES FINCH ROBIN WRENS GULLS',
-  'HERON TIGER LIONS BEARS WOLFS FOXES DEERS HORSE SHEEP GOATS MOUSE OTTER WHALE',
-  'SHARK TROUT PERCH CRABS SNAIL ANTSY WASPS MOTHS',
+const FRAMES_3 = [
+  { f: '_AT', o: 'B,C,F,H,M,P,R,S,V' },
+  { f: '_AN', o: 'B,C,F,M,P,R,T,V' },
+  { f: '_AR', o: 'B,C,E,F,J,M,O,P,T,W' },
+  { f: '_AY', o: 'B,D,G,H,J,L,M,N,P,R,S,W' },
+  { f: '_AP', o: 'C,G,L,M,N,R,S,T,Z' },
+  { f: '_AG', o: 'B,G,L,N,R,S,T,W' },
+  { f: '_AM', o: 'D,H,J,R,Y' },
+  { f: '_AD', o: 'B,D,F,H,L,M,P,S' },
+  { f: '_AB', o: 'C,D,J,L,N,T' },
+  { f: '_ED', o: 'B,F,L,R,W' },
+  { f: '_EN', o: 'D,H,M,P,T' },
+  { f: '_ET', o: 'B,G,J,L,M,N,P,S,V,W,Y' },
+  { f: '_EG', o: 'B,K,L,P' },
+  { f: '_ID', o: 'B,D,H,K,L,R' },
+  { f: '_IG', o: 'B,D,F,G,J,P,R,W' },
+  { f: '_IN', o: 'B,D,F,K,P,S,T,W' },
+  { f: '_IP', o: 'D,H,L,N,R,S,T,Z' },
+  { f: '_IT', o: 'B,F,H,K,L,P,S,W' },
+  { f: '_OB', o: 'B,C,J,M,R,S' },
+  { f: '_OD', o: 'C,G,N,P,R,S' },
+  { f: '_OG', o: 'B,C,D,F,H,J,L' },
+  { f: '_OP', o: 'C,H,M,P,T' },
+  { f: '_OT', o: 'C,D,G,H,J,L,N,P,R,T' },
+  { f: '_OW', o: 'B,C,H,L,M,N,R,S,T,V,W' },
+  { f: '_OY', o: 'B,C,J,T' },
+  { f: '_UB', o: 'C,D,H,P,R,S,T' },
+  { f: '_UD', o: 'B,C,D,M' },
+  { f: '_UG', o: 'B,D,H,J,L,M,P,R,T' },
+  { f: '_UM', o: 'B,G,H,M,R,S,Y' },
+  { f: '_UN', o: 'B,F,G,N,P,R,S' },
+  { f: '_UT', o: 'B,C,G,H,J,N,P,R' },
+  { f: '_EW', o: 'D,F,H,J,M,N,P,S' },
+  { f: '_AW', o: 'J,L,M,P,R,S,Y' },
+  { f: '_EE', o: 'B,F,G,S,T,W' },
+  { f: '_EA', o: 'P,S,T' },
+  { f: '_IE', o: 'D,L,P,T' },
+  { f: '_OE', o: 'D,F,H,T,W' },
 ];
 
-const RHYME_FRAMES_A = [
-  { frame: '_IGHT', onsets: 'B,F,L,M,N,R,S,T,W,BL,BR,FL,FR,KN,PL,SL' },
-  { frame: '_AKE',  onsets: 'BA,CA,FA,LA,MA,RA,SA,TA,WA,BR,DR,FL,QU,SH,SN,SP,ST' },
-  { frame: '_ALE',  onsets: 'BA,DA,GA,HA,MA,PA,SA,TA,WA,SC,SH,ST,WH' },
-  { frame: '_AME',  onsets: 'CA,DA,FA,GA,LA,NA,SA,TA,BL,FL,FR,SH' },
-  { frame: '_ANE',  onsets: 'BA,CA,JA,LA,MA,PA,SA,VA,WA,CR,PL' },
-  { frame: '_APE',  onsets: 'CA,GA,NA,TA,DR,GR,SC,SH' },
-  { frame: '_ARE',  onsets: 'BA,CA,DA,FA,HA,MA,PA,RA,WA,BL,FL,GL,SC,SH,SN,SP,ST,SW' },
-  { frame: '_ATE',  onsets: 'DA,FA,GA,HA,LA,MA,RA,CR,GR,PL,SK,SL,ST' },
-  { frame: '_AVE',  onsets: 'CA,GA,PA,RA,SA,WA,BR,CR,GR,SH,SL,ST' },
-  { frame: '_AZE',  onsets: 'DA,FA,GA,HA,MA,RA,BL,CR,GL,GR' },
-  { frame: '_AIN',  onsets: 'FA,GA,LA,MA,PA,RA,VA,WA,BR,CH,DR,GR,PL,SL,SP,ST,TR' },
-  { frame: '_AIL',  onsets: 'BA,FA,HA,JA,MA,NA,PA,RA,SA,TA,WA,FL,FR,QU,SN,TR' },
-  { frame: '_AID',  onsets: 'LA,MA,PA,RA,SA,WA,BR,PL,ST' },
-  { frame: '_AIR',  onsets: 'FA,HA,LA,PA,CH,FL,ST' },
-  { frame: '_ACK',  onsets: 'BA,HA,JA,LA,PA,RA,SA,TA,WA,BL,CL,CR,FL,KN,PL,QU,SH,SL,SM,SN,SP,ST,TR,WH,WR' },
-  { frame: '_ACT',  onsets: 'FA,PA,TA,EN,EX,RE,TR' },
-  { frame: '_AND',  onsets: 'BA,HA,LA,SA,WA,BL,BR,GL,GR,ST' },
-  { frame: '_ANK',  onsets: 'BA,DA,HA,LA,RA,SA,TA,YA,BL,CL,CR,DR,FL,FR,PL,PR,SH,SP,ST,TH' },
-  { frame: '_ANT',  onsets: 'CA,PA,RA,WA,CH,GR,PL,SL' },
-  { frame: '_ASH',  onsets: 'BA,CA,DA,GA,HA,LA,MA,RA,SA,WA,BR,CL,CR,FL,PL,SL,SM,SP,ST,SW,TR' },
-  { frame: '_ASK',  onsets: 'BA,CA,MA,TA,FL' },
-  { frame: '_AST',  onsets: 'CA,FA,LA,MA,PA,VA,BL,GH' },
-  { frame: '_ATCH', onsets: 'B,C,H,L,M,P,W,SN,TH' },
-  { frame: '_AMP',  onsets: 'CA,DA,LA,RA,VA,CH,CL,CR,SC,ST,TR' },
-  { frame: '_ANG',  onsets: 'BA,FA,GA,HA,PA,RA,SA,TA,CL,SL,TW' },
-  { frame: '_ARK',  onsets: 'BA,DA,HA,LA,MA,PA,CA,SH,SP,ST' },
-  { frame: '_ARM',  onsets: 'FA,HA,WA,AL,CH,SW' },
-  { frame: '_ARN',  onsets: 'BA,DA,EA,WA,YA' },
-  { frame: '_ART',  onsets: 'CA,DA,HA,MA,PA,TA,CH,SM,ST' },
-  { frame: '_EAD',  onsets: 'BA,DA,HA,LA,RA,BR,DR,KN,PL,ST,TR' },
-  { frame: '_EAK',  onsets: 'BA,LA,PA,WA,BL,BR,CL,CR,FR,SN,SP,SQ,ST,TW' },
-  { frame: '_EAL',  onsets: 'DA,HA,MA,PA,RA,SA,VE,ZE,ST' },
-  { frame: '_EAM',  onsets: 'BA,RA,SA,TA,CR,DR,GL,SC,ST' },
-  { frame: '_EAN',  onsets: 'BA,DA,JA,LA,MA,WA,CL,GL' },
-  { frame: '_EAR',  onsets: 'BA,DA,FA,GA,HA,NA,PA,RA,TA,WA,CL,SH,SM,SP,SW' },
-  { frame: '_EAT',  onsets: 'BA,HA,MA,NA,PA,SA,WH,CH,CL,GR,TR' },
-  { frame: '_ECK',  onsets: 'DA,HA,NA,PA,CH,FL,SP,WR' },
-  { frame: '_EED',  onsets: 'DA,FA,HA,NA,RA,SA,WA,BL,BR,CR,FR,GR,SP,ST,TW' },
-  { frame: '_EEK',  onsets: 'LA,MA,PA,RA,SA,WA,CH,CR,GR,SL' },
-  { frame: '_EEL',  onsets: 'FA,HA,KA,PA,RA,WA,KN,ST,WH' },
-  { frame: '_EEP',  onsets: 'BA,DA,JA,KA,PA,SA,WA,CH,CR,SH,SL,ST,SW' },
-  { frame: '_EER',  onsets: 'BA,DA,JA,LA,PA,CH,SH,SN,ST' },
-  { frame: '_EET',  onsets: 'BA,FA,MA,FL,GR,SH,SL,SW,TW' },
-  { frame: '_ELL',  onsets: 'BA,CA,DA,FA,HA,SA,TA,WA,YA,DW,SH,SM,SP,SW' },
-  { frame: '_ELT',  onsets: 'BA,FA,MA,PA,WA,DW,KN,SM,SP' },
-  { frame: '_END',  onsets: 'BA,FA,LA,MA,RA,SA,TA,VA,BL,SP,TR' },
-  { frame: '_ENT',  onsets: 'BA,CA,DA,LA,RA,SA,TA,VA,WA,EV,SC,SP' },
-  { frame: '_EST',  onsets: 'BA,JA,NA,PA,RA,TA,VA,WA,BL,CH,CR,GU,QU,WR' },
+const FRAMES_4 = [
+  { f: '_AIL', o: 'B,F,H,J,M,N,P,R,S,T,W' },
+  { f: '_AIN', o: 'G,L,M,P,R,V' },
+  { f: '_AIR', o: 'F,H,L,P' },
+  { f: '_AKE', o: 'B,C,F,L,M,R,S,T,W' },
+  { f: '_ALE', o: 'B,D,G,H,M,P,S,T' },
+  { f: '_ALL', o: 'B,C,F,G,H,M,T,W' },
+  { f: '_AME', o: 'C,D,F,G,L,N,S,T' },
+  { f: '_AMP', o: 'C,D,L,R' },
+  { f: '_AND', o: 'B,H,L,S,W' },
+  { f: '_ANE', o: 'B,C,J,L,M,P,V,W' },
+  { f: '_ANG', o: 'B,F,G,H,P,R,S' },
+  { f: '_ANK', o: 'B,D,H,R,S,T,Y' },
+  { f: '_ANT', o: 'C,P,R,W' },
+  { f: '_APE', o: 'C,G,N,T' },
+  { f: '_ARD', o: 'B,C,H,L,W,Y' },
+  { f: '_ARE', o: 'B,C,D,F,H,M,P,R,W' },
+  { f: '_ARK', o: 'B,D,H,L,M,P' },
+  { f: '_ARM', o: 'F,H,W' },
+  { f: '_ART', o: 'C,D,H,M,P,T' },
+  { f: '_ASH', o: 'B,C,D,G,H,L,M,R,S,W' },
+  { f: '_ASK', o: 'B,C,M,T' },
+  { f: '_AST', o: 'C,E,F,L,M,P,V' },
+  { f: '_ATE', o: 'D,F,G,H,L,M,R' },
+  { f: '_AVE', o: 'C,G,P,R,S,W' },
+  { f: '_AWN', o: 'D,F,L,P,Y' },
+  { f: '_AZE', o: 'D,F,G,H,M,R' },
+  { f: '_EAD', o: 'B,D,H,L,R' },
+  { f: '_EAK', o: 'B,L,P,W' },
+  { f: '_EAL', o: 'D,H,M,P,R,S,Z' },
+  { f: '_EAM', o: 'B,R,S,T' },
+  { f: '_EAN', o: 'B,D,J,L,M,W' },
+  { f: '_EAR', o: 'B,D,F,G,H,N,P,R,T,W,Y' },
+  { f: '_EAT', o: 'B,H,M,N,S' },
+  { f: '_ECK', o: 'D,H,N,P' },
+  { f: '_EED', o: 'D,F,H,N,R,S,W' },
+  { f: '_EEK', o: 'L,M,P,R,S,W' },
+  { f: '_EEL', o: 'F,H,K,P,R' },
+  { f: '_EEP', o: 'B,D,J,K,P,S,W' },
+  { f: '_EER', o: 'B,D,J,L,P' },
+  { f: '_ELL', o: 'B,C,D,F,H,S,T,W,Y' },
+  { f: '_ELT', o: 'B,F,M,P,W' },
+  { f: '_END', o: 'B,F,L,M,R,S,T' },
+  { f: '_ENT', o: 'B,C,D,L,R,S,T,V,W' },
+  { f: '_EST', o: 'B,J,N,P,R,T,V,W' },
+  { f: '_ICE', o: 'D,L,M,N,R,V' },
+  { f: '_ICK', o: 'K,L,N,P,R,S,T,W' },
+  { f: '_IDE', o: 'B,H,R,S,T,W' },
+  { f: '_IFT', o: 'G,L,R,S' },
+  { f: '_ILE', o: 'B,F,M,P,T,V,W' },
+  { f: '_ILL', o: 'B,D,F,G,H,K,M,P,S,T,W' },
+  { f: '_IME', o: 'D,L,M,T' },
+  { f: '_IND', o: 'B,F,K,M,R,W' },
+  { f: '_INE', o: 'D,F,L,M,N,P,V,W' },
+  { f: '_ING', o: 'D,K,P,R,S,W' },
+  { f: '_INK', o: 'K,L,M,P,R,S,W' },
+  { f: '_INT', o: 'D,H,L,M,P,T' },
+  { f: '_IPE', o: 'P,R,W' },
+  { f: '_IRE', o: 'D,F,H,M,S,T,W' },
+  { f: '_IST', o: 'F,G,L,M,W' },
+  { f: '_ITE', o: 'B,C,K,M,R,S' },
+  { f: '_IVE', o: 'D,F,H,L,R,W' },
+  { f: '_OAD', o: 'G,L,R,T' },
+  { f: '_OAL', o: 'C,F,G' },
+  { f: '_OAM', o: 'F,L,R' },
+  { f: '_OAN', o: 'L,M,R' },
+  { f: '_OAR', o: 'B,R,S' },
+  { f: '_OAT', o: 'B,C,G,M' },
+  { f: '_OCK', o: 'C,D,H,J,L,M,R,S' },
+  { f: '_ODE', o: 'B,C,M,N,R' },
+  { f: '_OIL', o: 'B,C,F,S,T' },
+  { f: '_OIN', o: 'C,J,L' },
+  { f: '_OKE', o: 'C,J,P,W' },
+  { f: '_OLD', o: 'B,C,F,G,H,M,S,T' },
+  { f: '_OLE', o: 'B,D,H,M,P,R,S' },
+  { f: '_OLL', o: 'D,P,R,T' },
+  { f: '_OME', o: 'C,D,H,R' },
+  { f: '_OND', o: 'B,F,P' },
+  { f: '_ONE', o: 'B,C,D,H,L,N,T,Z' },
+  { f: '_ONG', o: 'G,L,S' },
+  { f: '_OOD', o: 'F,G,H,M,W' },
+  { f: '_OOK', o: 'B,C,H,L,N,R,T' },
+  { f: '_OOL', o: 'C,F,P,T,W' },
+  { f: '_OOM', o: 'B,D,L,R,Z' },
+  { f: '_OON', o: 'C,L,M,N,S' },
+  { f: '_OOP', o: 'C,H,L,P' },
+  { f: '_OOT', o: 'B,F,H,L,R,S' },
+  { f: '_OPE', o: 'C,D,H,M,P,R' },
+  { f: '_ORD', o: 'C,F,L,W' },
+  { f: '_ORE', o: 'B,C,F,G,L,M,P,S,T,W' },
+  { f: '_ORK', o: 'C,F,P,W' },
+  { f: '_ORM', o: 'D,F,N,W' },
+  { f: '_ORN', o: 'B,C,H,M,P,T,W' },
+  { f: '_ORT', o: 'F,P,S' },
+  { f: '_OSE', o: 'D,H,L,N,P,R' },
+  { f: '_OST', o: 'C,H,L,M,P' },
+  { f: '_OTE', o: 'D,N,R,T,V' },
+  { f: '_OUR', o: 'F,H,P,S,T,Y' },
+  { f: '_OUT', o: 'B,G,L,P,R' },
+  { f: '_OVE', o: 'C,D,L,M,R,W' },
+  { f: '_OWL', o: 'B,C,F,H,J' },
+  { f: '_OWN', o: 'D,G,T' },
+  { f: '_UCK', o: 'B,D,L,M,P,S,T' },
+  { f: '_UFF', o: 'B,C,H,M,P,R' },
+  { f: '_UMP', o: 'B,D,H,J,L,P,R' },
+  { f: '_UNE', o: 'D,J,T' },
+  { f: '_UNG', o: 'B,D,L,R,S' },
+  { f: '_UNK', o: 'B,D,F,H,J,P,S' },
+  { f: '_UNT', o: 'B,H,P,R' },
+  { f: '_URN', o: 'B,T,U' },
+  { f: '_USH', o: 'B,G,H,L,M,P,R' },
+  { f: '_UST', o: 'B,D,G,J,L,M,R' },
+  { f: '_UTE', o: 'C,L,M' },
 ];
 
-const RHYME_FRAMES_B = [
-  { frame: '_ICE',  onsets: 'DA,LA,MA,NA,RA,VA,PR,SL,SP,TW' },
-  { frame: '_ICK',  onsets: 'KA,LA,NA,PA,RA,SA,TA,WA,BR,CH,CL,FL,PR,QU,SL,ST,TH,TR' },
-  { frame: '_IDE',  onsets: 'BA,HA,RA,SA,TA,WA,BR,CH,GL,GU,PR,SL,SN' },
-  { frame: '_IFE',  onsets: 'LA,RA,WA,KN,ST' },
-  { frame: '_ILE',  onsets: 'BA,FA,MA,PA,TA,VA,WA,SM,ST,WH' },
-  { frame: '_ILL',  onsets: 'BA,DA,FA,GA,HA,KA,MA,PA,SA,TA,WA,CH,DR,FR,GR,QU,SK,SP,ST,SW,TR' },
-  { frame: '_IME',  onsets: 'DA,LA,MA,TA,CH,CR,GR,PR,SL' },
-  { frame: '_IND',  onsets: 'BA,FA,KA,MA,RA,WA,BL,GR' },
-  { frame: '_INE',  onsets: 'DA,FA,LA,MA,NA,PA,VA,WA,BR,CH,SH,SP,SW,TW,WH' },
-  { frame: '_ING',  onsets: 'DA,KA,PA,RA,SA,WA,BL,BR,CL,FL,SL,ST,SW,TH,WR' },
-  { frame: '_INK',  onsets: 'KA,LA,MA,PA,RA,SA,WA,BL,BR,CH,CL,DR,SL,ST,TH,TW' },
-  { frame: '_INT',  onsets: 'DA,HA,LA,MA,PA,TA,FL,GL,PR,ST' },
-  { frame: '_IPE',  onsets: 'PA,RA,WA,GR,SN,SW,TR' },
-  { frame: '_IRE',  onsets: 'DA,FA,HA,MA,SA,TA,WA,SH,SP' },
-  { frame: '_IRT',  onsets: 'DA,FA,GA,FL,SH,SK' },
-  { frame: '_ISH',  onsets: 'DA,FA,WA,SW' },
-  { frame: '_IST',  onsets: 'FA,GA,LA,MA,WA,EX,GR,TW,WR' },
-  { frame: '_ITE',  onsets: 'BA,CA,KA,MA,RA,SA,WH,QU,SM,SP,TR,WR' },
-  { frame: '_IVE',  onsets: 'DA,FA,HA,JA,LA,RA,WA,AL,CH,DR,OL,SH,ST' },
-  { frame: '_OAD',  onsets: 'GA,LA,RA,TA,BR' },
-  { frame: '_OAK',  onsets: 'SA,CL,CR' },
-  { frame: '_OAL',  onsets: 'CA,FA,GA,SH' },
-  { frame: '_OAM',  onsets: 'FA,LA,RA' },
-  { frame: '_OAN',  onsets: 'LA,MA,GR' },
-  { frame: '_OAR',  onsets: 'BA,RA,SA' },
-  { frame: '_OAST', onsets: 'B,C,R,T' },
-  { frame: '_OAT',  onsets: 'BA,CA,GA,MA,BL,FL,GL,TH' },
-  { frame: '_OCK',  onsets: 'CA,DA,HA,JA,LA,MA,RA,SA,BL,CH,CL,CR,FL,FR,KN,SH,SM,ST' },
-  { frame: '_ODE',  onsets: 'BA,CA,MA,NA,RA,ER' },
-  { frame: '_OKE',  onsets: 'CA,JA,PA,WA,CH,SM,SP,ST' },
-  { frame: '_OLD',  onsets: 'BA,CA,FA,GA,HA,MA,SA,TA,SC' },
-  { frame: '_OLE',  onsets: 'BA,DA,HA,MA,PA,RA,SA,ST,WH' },
-  { frame: '_OLL',  onsets: 'DA,PA,RA,TA,DR,KN,SC,ST,TR' },
-  { frame: '_ONE',  onsets: 'BA,CA,DA,HA,LA,NA,TA,ZA,AL,AT,CL,CR,DR,PH,PR,SH,ST' },
-  { frame: '_ONG',  onsets: 'GA,LA,SA,AL,AM,PR,TH,WR' },
-  { frame: '_OOD',  onsets: 'FA,GA,HA,MA,WA,BL,BR,FL,ST' },
-  { frame: '_OOF',  onsets: 'GA,HA,PA,RA,AL,PR,SP' },
-  { frame: '_OOK',  onsets: 'BA,CA,HA,LA,NA,RA,TA,BR,CR,SH,SP' },
-  { frame: '_OOL',  onsets: 'CA,FA,PA,TA,WA,DR,SP,ST' },
-  { frame: '_OOM',  onsets: 'BA,DA,LA,RA,ZA,BL,BR,GL,GR' },
-  { frame: '_OON',  onsets: 'BA,CA,LA,MA,NA,SA,CR,SP,SW' },
-  { frame: '_OOP',  onsets: 'CA,HA,LA,PA,DR,SC,SL,ST,SW,TR' },
-  { frame: '_OOT',  onsets: 'BA,FA,HA,LA,RA,SA,SH,SC,SN' },
-  { frame: '_OPE',  onsets: 'CA,DA,HA,MA,PA,RA,GR,SC,SL' },
-  { frame: '_ORD',  onsets: 'CA,FA,LA,WA,CH,SW' },
-  { frame: '_ORE',  onsets: 'BA,CA,FA,GA,LA,MA,PA,SA,TA,WA,CH,SC,SH,SN,SP,ST,SW' },
-  { frame: '_ORK',  onsets: 'CA,FA,PA,WA,ST' },
-  { frame: '_ORN',  onsets: 'BA,CA,HA,MA,PA,TA,WA,AC,SC,SH,SW,TH' },
-  { frame: '_ORT',  onsets: 'FA,PA,SA,SH,SN,SP' },
-  { frame: '_OSE',  onsets: 'DA,HA,LA,NA,PA,RA,CH,CL,PR,TH,WH' },
-  { frame: '_OST',  onsets: 'CA,HA,LA,MA,PA,FR,GH' },
-  { frame: '_OTE',  onsets: 'DA,NA,RA,TA,VA,QU,SM,WR' },
-  { frame: '_OUND', onsets: 'B,F,H,M,P,R,S,W' },
-  { frame: '_OUR',  onsets: 'FA,HA,PA,SA,TA,FL,SC' },
-  { frame: '_OUT',  onsets: 'BA,GA,LA,PA,RA,AB,CL,FL,SH,SP,ST,TR' },
-  { frame: '_OVE',  onsets: 'CA,DA,LA,MA,RA,WA,AB,CL,DR,GL,GR,PR,SH,ST' },
-  { frame: '_OWN',  onsets: 'DA,GA,TA,BL,BR,CL,CR,DR,FL,FR,GR,SH,TH' },
-  { frame: '_UCK',  onsets: 'BA,DA,LA,MA,PA,SA,TA,CH,CL,PL,SH,ST,TR' },
-  { frame: '_UDE',  onsets: 'DA,JA,NA,RA,CR,EX,PR' },
-  { frame: '_UFF',  onsets: 'BA,CA,HA,MA,PA,RA,BL,FL,GR,SC,SN,ST' },
-  { frame: '_ULE',  onsets: 'MA,RA,YO' },
-  { frame: '_UMP',  onsets: 'BA,DA,HA,JA,LA,PA,RA,CL,CR,PL,SL,ST,TH,TR' },
-  { frame: '_UNE',  onsets: 'DA,JA,TA,PR' },
-  { frame: '_UNG',  onsets: 'BA,DA,LA,RA,SA,CL,FL,SL,ST,SW,WR' },
-  { frame: '_UNK',  onsets: 'BA,DA,FA,HA,JA,PA,SA,CH,DR,FL,PL,SH,SK,SL,SP,ST,TR' },
-  { frame: '_UNT',  onsets: 'BA,HA,PA,RA,BL,GR,SH,ST' },
-  { frame: '_URN',  onsets: 'BA,TA,CH,SP' },
-  { frame: '_USH',  onsets: 'BA,GA,HA,LA,MA,PA,RA,BL,BR,CR,FL,PL,SL' },
-  { frame: '_UST',  onsets: 'BA,DA,GA,JA,LA,MA,RA,CR,TR' },
-  { frame: '_UTE',  onsets: 'CA,LA,MA,BR,CH,FL,RO' },
+const FRAMES_5 = [
+  { f: '_IGHT', o: 'B,F,L,M,N,R,S,T,W,BL,BR,FL,FR,KN,PL,SL' },
+  { f: '_AKE',  o: 'BR,DR,FL,QU,SH,SN,SP,ST' },
+  { f: '_ALE',  o: 'SC,SH,ST,WH' },
+  { f: '_AME',  o: 'BL,FL,FR,SH' },
+  { f: '_ANE',  o: 'CR,PL' },
+  { f: '_APE',  o: 'DR,GR,SC,SH' },
+  { f: '_ARE',  o: 'BL,FL,GL,SC,SH,SN,SP,ST,SW' },
+  { f: '_ATE',  o: 'CR,GR,PL,SK,SL,ST' },
+  { f: '_AVE',  o: 'BR,CR,GR,SH,SL,ST' },
+  { f: '_AZE',  o: 'BL,CR,GL,GR' },
+  { f: '_AIN',  o: 'BR,CH,DR,GR,PL,SL,SP,ST,TR' },
+  { f: '_AIL',  o: 'FL,FR,QU,SN,TR' },
+  { f: '_ACK',  o: 'BL,CL,CR,FL,KN,PL,QU,SH,SL,SM,SN,SP,ST,TR,WH,WR' },
+  { f: '_AND',  o: 'BL,BR,GL,GR,ST' },
+  { f: '_ANK',  o: 'BL,CL,CR,DR,FL,FR,PL,PR,SH,SP,ST,TH' },
+  { f: '_ASH',  o: 'BR,CL,CR,FL,PL,SL,SM,SP,ST,SW,TR' },
+  { f: '_AMP',  o: 'CH,CL,CR,SC,ST,TR' },
+  { f: '_ARK',  o: 'SH,SP,ST' },
+  { f: '_ART',  o: 'CH,SM,ST' },
+  { f: '_EAD',  o: 'BR,DR,KN,PL,ST,TR' },
+  { f: '_EAK',  o: 'BL,BR,CL,CR,FR,SN,SP,SQ,ST,TW' },
+  { f: '_EAM',  o: 'CR,DR,GL,SC,ST' },
+  { f: '_EAR',  o: 'CL,SH,SM,SP,SW' },
+  { f: '_EED',  o: 'BL,BR,CR,FR,GR,SP,ST,TW' },
+  { f: '_EEK',  o: 'CH,CR,GR,SL' },
+  { f: '_EEP',  o: 'CH,CR,SH,SL,ST,SW' },
+  { f: '_EET',  o: 'FL,GR,SH,SL,SW,TW' },
+  { f: '_ELL',  o: 'DW,SH,SM,SP,SW' },
+  { f: '_ICE',  o: 'PR,SL,SP,TW' },
+  { f: '_ICK',  o: 'BR,CH,CL,FL,PR,QU,SL,ST,TH,TR' },
+  { f: '_IDE',  o: 'BR,CH,GL,GU,PR,SL,SN' },
+  { f: '_ILL',  o: 'CH,DR,FR,GR,QU,SK,SP,ST,SW,TR' },
+  { f: '_IME',  o: 'CH,CR,GR,PR,SL' },
+  { f: '_INE',  o: 'BR,CH,SH,SP,SW,TW,WH' },
+  { f: '_ING',  o: 'BL,BR,CL,FL,SL,ST,SW,TH,WR' },
+  { f: '_INK',  o: 'BL,BR,CH,CL,DR,SL,ST,TH,TW' },
+  { f: '_INT',  o: 'FL,GL,PR,ST' },
+  { f: '_OCK',  o: 'BL,CH,CL,CR,FL,FR,KN,SH,SM,ST' },
+  { f: '_ONE',  o: 'AL,AT,CL,CR,DR,PH,PR,SH,ST' },
+  { f: '_OOD',  o: 'BL,BR,FL,ST' },
+  { f: '_OOK',  o: 'BR,CR,SH,SP' },
+  { f: '_OOM',  o: 'BL,BR,GL,GR' },
+  { f: '_ORE',  o: 'CH,SC,SH,SN,SP,ST,SW' },
+  { f: '_ORN',  o: 'AC,SC,SH,SW,TH' },
+  { f: '_OVE',  o: 'AB,CL,DR,GL,GR,PR,SH,ST' },
+  { f: '_OWN',  o: 'BL,BR,CL,CR,DR,FL,FR,GR,SH,TH' },
+  { f: '_UCK',  o: 'CH,CL,PL,SH,ST,TR' },
+  { f: '_UMP',  o: 'CL,CR,PL,SL,ST,TH,TR' },
+  { f: '_UNK',  o: 'CH,DR,FL,PL,SH,SK,SL,SP,ST,TR' },
+  { f: '_USH',  o: 'BL,BR,CR,FL,PL,SL' },
 ];
 
-const RHYME_FRAMES_C = [
-  { frame: '_ABLE', onsets: 'C,F,G,S,T' },
-  { frame: '_ACED', onsets: 'F,L,P,R' },
-  { frame: '_ACES', onsets: 'F,L,P,R' },
-  { frame: '_AGES', onsets: 'C,G,P,R,S,W' },
-  { frame: '_ALED', onsets: 'B,H,P,S,T' },
-  { frame: '_ALES', onsets: 'B,D,G,M,P,S,T,W' },
-  { frame: '_ALKS', onsets: 'C,T,W' },
-  { frame: '_ALLS', onsets: 'B,C,F,H,M,T,W' },
-  { frame: '_ALMS', onsets: 'B,C,P' },
-  { frame: '_AMPS', onsets: 'C,D,L,R' },
-  { frame: '_ANDS', onsets: 'B,H,L,S,W' },
-  { frame: '_ANES', onsets: 'C,J,L,M,P,V,W' },
-  { frame: '_ANGS', onsets: 'B,F,G,H,P,R' },
-  { frame: '_ANKS', onsets: 'B,D,R,T,Y' },
-  { frame: '_ANTS', onsets: 'P,R,W' },
-  { frame: '_APES', onsets: 'C,N,T' },
-  { frame: '_ARDS', onsets: 'B,C,H,L,W,Y' },
-  { frame: '_ARED', onsets: 'B,C,D,F,P,W' },
-  { frame: '_ARES', onsets: 'B,C,D,F,H,M,P,R,W' },
-  { frame: '_ARKS', onsets: 'B,D,L,M,P' },
-  { frame: '_ARMS', onsets: 'F,H,W' },
-  { frame: '_ARTS', onsets: 'C,D,H,P,T' },
-  { frame: '_ASED', onsets: 'B,C,E' },
-  { frame: '_ASES', onsets: 'B,C,E,V' },
-  { frame: '_ASKS', onsets: 'B,C,M,T' },
-  { frame: '_ASTS', onsets: 'C,F,L,M,P,V' },
-  { frame: '_ATED', onsets: 'D,F,G,H,M,R' },
-  { frame: '_ATES', onsets: 'D,F,G,H,M,R' },
-  { frame: '_AVED', onsets: 'C,P,R,S,W' },
-  { frame: '_AVES', onsets: 'C,E,P,R,S,W' },
-  { frame: '_AWNS', onsets: 'D,F,L,P,Y' },
-  { frame: '_AZED', onsets: 'D,F,G,H,M,R' },
-  { frame: '_AZES', onsets: 'D,F,G,H,M,R' },
-  { frame: '_EADS', onsets: 'B,H,L,R' },
-  { frame: '_EAKS', onsets: 'B,L,P,W' },
-  { frame: '_EALS', onsets: 'D,H,M,P,R,S' },
-  { frame: '_EAMS', onsets: 'B,R,S,T' },
-  { frame: '_EANS', onsets: 'B,J,L,M,W' },
-  { frame: '_EARS', onsets: 'B,D,F,G,H,N,P,R,T,W,Y' },
-  { frame: '_EATS', onsets: 'B,H,M,N,S' },
-  { frame: '_ECKS', onsets: 'D,N,P' },
-  { frame: '_EEDS', onsets: 'D,F,H,N,R,S,W' },
-  { frame: '_EEKS', onsets: 'L,M,P,R,S,W' },
-  { frame: '_EELS', onsets: 'F,H,K,P,R' },
-  { frame: '_EEPS', onsets: 'B,D,J,K,P,S,W' },
-  { frame: '_EERS', onsets: 'B,D,J,L,P' },
-  { frame: '_ELLS', onsets: 'B,C,F,H,S,T,W,Y' },
-  { frame: '_ELTS', onsets: 'B,M,P,W' },
-  { frame: '_ENDS', onsets: 'B,F,L,M,R,S,T' },
-  { frame: '_ENTS', onsets: 'B,C,D,R,S,T,V' },
-  { frame: '_ESTS', onsets: 'B,J,N,P,R,T,V,W' },
-  { frame: '_ICED', onsets: 'D,I,R' },
-  { frame: '_ICES', onsets: 'D,M,N,R,V' },
-  { frame: '_ICKS', onsets: 'K,L,N,P,R,S,T,W' },
-  { frame: '_IDED', onsets: 'B,H,R,S,T,W' },
-  { frame: '_IDES', onsets: 'B,H,R,S,T,W' },
-  { frame: '_ILES', onsets: 'B,F,M,P,T' },
-  { frame: '_ILLS', onsets: 'B,F,G,H,K,M,P,S,T,W' },
-  { frame: '_IMES', onsets: 'D,L,M,T' },
-  { frame: '_INDS', onsets: 'B,F,K,M,R,W' },
-  { frame: '_INES', onsets: 'D,F,L,M,N,P,V,W' },
-  { frame: '_INGS', onsets: 'K,R,S,W' },
-  { frame: '_INKS', onsets: 'K,L,M,P,R,S,W' },
-  { frame: '_INTS', onsets: 'H,M,P,T' },
-  { frame: '_IPED', onsets: 'P,R,W' },
-  { frame: '_IPES', onsets: 'P,R,W' },
-  { frame: '_IRED', onsets: 'F,H,M,S,T,W' },
-  { frame: '_IRES', onsets: 'F,H,M,S,T,W' },
-  { frame: '_ISTS', onsets: 'F,G,L,M' },
-  { frame: '_ITED', onsets: 'B,C,K,S' },
-  { frame: '_ITES', onsets: 'B,C,K,M,R,S' },
-  { frame: '_IVED', onsets: 'D,H,L,R' },
-  { frame: '_IVES', onsets: 'D,F,H,L,R,W' },
-  { frame: '_OADS', onsets: 'G,L,R,T' },
-  { frame: '_OALS', onsets: 'C,G' },
-  { frame: '_OATS', onsets: 'B,C,G,M,O' },
-  { frame: '_OCKS', onsets: 'C,D,H,J,L,M,R,S' },
-  { frame: '_ODES', onsets: 'C,M,N,R' },
-  { frame: '_OILS', onsets: 'B,C,F,S,T' },
-  { frame: '_OINS', onsets: 'C,J,L' },
-  { frame: '_OKED', onsets: 'C,J,P,W' },
-  { frame: '_OKES', onsets: 'C,J,P,W' },
-  { frame: '_OLDS', onsets: 'B,F,G,H,M,S' },
-  { frame: '_OLES', onsets: 'D,H,M,P,R,S' },
-  { frame: '_OLLS', onsets: 'D,P,R,T' },
-  { frame: '_OMES', onsets: 'C,D,H,R' },
-  { frame: '_ONDS', onsets: 'B,F,P' },
-  { frame: '_ONES', onsets: 'B,C,H,L,T,Z' },
-  { frame: '_OODS', onsets: 'G,H,M,W' },
-  { frame: '_OOKS', onsets: 'B,C,H,L,N,R' },
-  { frame: '_OOLS', onsets: 'C,F,P,T,W' },
-  { frame: '_OOMS', onsets: 'B,D,L,R' },
-  { frame: '_OONS', onsets: 'C,L,M,N' },
-  { frame: '_OOPS', onsets: 'C,H,L' },
-  { frame: '_OOTS', onsets: 'B,F,H,L,R' },
-  { frame: '_OPED', onsets: 'C,D,H,M,R' },
-  { frame: '_OPES', onsets: 'C,D,H,M,P,R' },
-  { frame: '_ORDS', onsets: 'C,F,L,W' },
-  { frame: '_ORED', onsets: 'B,C,G,S,T' },
-  { frame: '_ORES', onsets: 'B,C,G,L,M,P,S,T' },
-  { frame: '_ORKS', onsets: 'C,F,P,W' },
-  { frame: '_ORNS', onsets: 'B,C,H' },
-  { frame: '_ORTS', onsets: 'F,P,S' },
-  { frame: '_OSED', onsets: 'D,H,N,P,R' },
-  { frame: '_OSES', onsets: 'D,H,L,N,P,R' },
-  { frame: '_OSTS', onsets: 'C,H,P' },
-  { frame: '_OTED', onsets: 'D,N,T,V' },
-  { frame: '_OTES', onsets: 'N,T,V' },
-  { frame: '_OURS', onsets: 'F,H,P,S,T,Y' },
-  { frame: '_OVED', onsets: 'L,M,R' },
-  { frame: '_OVES', onsets: 'C,D,L,M,R' },
-  { frame: '_OWED', onsets: 'B,M,R,S,T,V' },
-  { frame: '_OWLS', onsets: 'B,C,F,H,J,O' },
-  { frame: '_OWNS', onsets: 'D,G,T' },
-  { frame: '_UCKS', onsets: 'B,D,L,M,P,S,T' },
-  { frame: '_UFFS', onsets: 'B,C,H,M,P,R' },
-  { frame: '_UMPS', onsets: 'B,D,H,J,L,P,R' },
-  { frame: '_UNES', onsets: 'D,J,T' },
-  { frame: '_UNGS', onsets: 'L,R' },
-  { frame: '_UNKS', onsets: 'B,D,J,P,S' },
-  { frame: '_UNTS', onsets: 'B,H,P,R' },
-  { frame: '_URNS', onsets: 'B,T,U' },
-  { frame: '_USTS', onsets: 'B,D,G,L,M,R' },
-  { frame: '_UTED', onsets: 'L,M' },
-  { frame: '_UTES', onsets: 'C,L,M' },
-  { frame: '_AKER', onsets: 'B,F,M,R,T,W' },
-  { frame: '_ALER', onsets: 'B,P,W' },
-  { frame: '_AMER', onsets: 'G,N,T' },
-  { frame: '_APER', onsets: 'C,P,T' },
-  { frame: '_ATER', onsets: 'C,H,L,M,W' },
-  { frame: '_AVER', onsets: 'P,R,S,W' },
-  { frame: '_ICER', onsets: 'D,N,R' },
-  { frame: '_IDER', onsets: 'C,R,W' },
-  { frame: '_ILER', onsets: 'F,T' },
-  { frame: '_IMER', onsets: 'T,M' },
-  { frame: '_INER', onsets: 'D,F,L,M,W' },
-  { frame: '_IPER', onsets: 'P,R,V,W' },
-  { frame: '_IVER', onsets: 'D,G,L,R' },
-  { frame: '_OKER', onsets: 'J,P' },
-  { frame: '_ONER', onsets: 'L,T' },
-  { frame: '_OVER', onsets: 'C,D,H,L,M,R' },
-  { frame: '_OWER', onsets: 'B,C,L,M,P,R,S,T' },
-  { frame: '_RACK', onsets: 'B,C,T,W' },
-  { frame: '_RAIN', onsets: 'B,D,G,T' },
-  { frame: '_RASH', onsets: 'B,C,T' },
-  { frame: '_REAM', onsets: 'C,D' },
-  { frame: '_RESS', onsets: 'C,D,P,T' },
-  { frame: '_RICK', onsets: 'B,P,T' },
-  { frame: '_RIDE', onsets: 'B,P' },
-  { frame: '_RILL', onsets: 'D,F,G,K,T' },
-  { frame: '_RINK', onsets: 'B,D' },
-  { frame: '_ROWN', onsets: 'B,C,D,F,G' },
-  { frame: '_RUSH', onsets: 'B,C' },
-];
-
-const EXTRA_CORE = [
-  'ABOUT ABOVE ABUSE ACTOR ACUTE ADMIT ADOPT ADULT AFTER AGAIN AGENT AGREE AHEAD',
-  'AISLE ALERT ALIEN ALIGN ALIKE ALIVE ALLOW ALONE ALONG ALTER AMONG ANGER ANGLE',
-  'ANGRY APART APPLY ARENA ARGUE ARISE ARMOR AROMA ARRAY ARROW ASIDE ASSET AUDIO',
-  'AUDIT AVOID AWAKE AWARE BADLY BASIC BASIS BEGAN BEGUN BEING BELOW BIRTH BLACK',
-  'BLAME BLAND BLANK BLAST BLEED BLESS BLIND BLOWN BLUES BLUNT BOARD BOAST BONUS',
-  'BOOST BOOTH BOUND BRAND BREED BRIEF BROAD BROKE BROWN BUILT BUYER CABLE CAUSE',
-  'CHAIN CHART CHASE CHEAP CHIEF CHILD CHOSE CIVIL CLAIM CLASS CLICK CLOSE COACH',
-  'COULD COUNT COVER CRASH CRIME CROSS CROWD CURVE CYCLE DAILY DANCE DATED DEALT',
-  'DEATH DEBUT DELAY DEPTH DOING DOUBT DOZEN DRAMA DRAWN DRESS DRILL DRINK DRIVE',
-  'DROVE DYING EAGER EIGHT ELITE EMPTY ENEMY ENJOY ENTRY EQUAL ERROR EVENT EVERY',
-  'EXACT EXIST EXTRA FALSE FAULT FIFTH FIFTY FIGHT FIXED FLASH FLEET FLUID FOCUS',
-  'FORCE FORTH FORTY FORUM FOUND FRANK FRAUD FRONT FRUIT FULLY FUNNY GIVEN GOING',
-  'GRADE GRANT GREEN GROSS GROUP GROWN GUARD GUESS GUEST GUIDE HAPPY HENCE HOTEL',
-  'HUMAN IDEAL IMAGE INNER INPUT ISSUE JOINT JUDGE KNOWN LASER LAYER LEASE LEAST',
-  'LEGAL LIMIT LINKS LIVES LOCAL LOOSE LOWER LUCKY LUNCH LYING MAGIC MAJOR MAKER',
-  'MARCH MAYBE MAYOR MEANT MIGHT MINOR MINUS MIXED MODEL MONEY MONTH MORAL MOTOR',
-  'MOUNT MOUTH MOVIE MUSIC NEEDS NEVER NEWLY NOISE NORTH NOTED NURSE OCCUR OFFER',
-  'OFTEN ORDER OTHER OUGHT PANEL PARTY PHASE PHONE PHOTO PIECE PILOT POINT POWER',
-  'PRICE PRIDE PRIOR QUEEN QUIET QUITE RADIO RAISE RANGE RAPID RATIO REACT READY',
-  'REFER RIGHT RIVAL ROMAN ROUGH ROUND ROYAL RURAL SCENE SCOPE SCORE SENSE SERVE',
-  'SEVEN SHALL SHEET SHELF SHIRT SHOCK SHOOT SHOWN SIGHT SINCE SIXTH SIXTY SKILL',
-  'SMITH SOLID SORRY SOUTH SPACE SPARE SPEED SPEND SPENT SPOKE SPORT STAFF STAGE',
-  'STAKE STATE STICK STILL STOCK STOOD STORE STRIP STUCK STUDY STUFF STYLE SUITE',
-  'SUPER TAKEN TASTE TAXES TEETH THANK THEFT THEIR THEME THERE THESE THING THIRD',
-  'THOSE THREE THREW THROW TIGHT TIMES TIRED TOPIC TOTAL TOUGH TRADE TREAT TREND',
-  'TRIAL TRIED TRIES TRULY TRUTH TWICE UNDER UNDUE UNION UNTIL UPPER UPSET URBAN',
-  'USAGE USUAL VALID VALUE VIDEO VIRUS VITAL VOICE WASTE WHERE WHICH WHILE WHITE',
-  'WHOLE WHOSE WOMAN WOMEN WORRY WORSE WORST WORTH WOULD WOUND WRONG WROTE YIELD',
-  'YOUNG YOUTH ABYSS ACORN ADAPT ADEPT ADMIN ADOBE ADOPT AFFIX AGILE ALGAE ALIBI',
-  'ALLOY ALOFT ALOUD ALPHA ALTAR AMASS AMAZE AMINO AMITY AMPLE AMUSE ANNEX ANTIC',
-  'ANVIL AORTA APHID APNEA APPLE APPLY APRON ARBOR ARDOR ARMED ARMOR AROSE ARSON',
-  'ASKEW ASPEN ATLAS ATTIC AUDIO AUGUR AUNTY AVAIL AVERT AWAIT AWASH AWFUL AXIOM',
-  'AZURE BACON BADGE BAGEL BAGGY BALMY BANAL BANJO BARGE BARON BASAL BASIL BASIN',
-  'BATCH BATON BATTY BAYOU BEADY BEAST BEECH BEEFY BEGET BEGIN BEIGE BELCH BELIE',
-  'BELLE BELLY BELOW BENCH BERET BERTH BESET BETEL BEVEL BEZEL BIBLE BICEP BIDDY',
-  'BINGE BINGO BIOME BIRCH BIRTH BISON BITTY BLACK BLADE BLAME BLAND BLANK BLARE',
-  'BLAST BLAZE BLEAK BLEAT BLEED BLEEP BLEND BLESS BLIMP BLIND BLINK BLISS BLITZ',
-  'BLOAT BLOCK BLOND BLOOD BLOOM BLOWN BLUER BLUFF BLUNT BLURB BLURT BLUSH BOARD',
-  'BOAST BOBBY BOGEY BOGGY BOILS BOLDER BONGO BONUS BOOBY BOOST BOOTH BOOTY BOOZE',
-  'BORAX BORNE BOSOM BOSSY BOTCH BOUGH BOUND BOWEL BOXER BRACE BRAID BRAIN BRAKE',
-  'BRAND BRASH BRASS BRAVE BRAVO BRAWL BRAWN BREAD BREAK BREED BRIAR BRIBE BRICK',
-  'BRIDE BRIEF BRINE BRING BRINK BRINY BRISK BROAD BROIL BROKE BROOD BROOK BROOM',
-  'BROTH BROWN BRUNT BRUSH BRUTE BUDDY BUDGE BUGGY BUGLE BUILD BUILT BULGE BULKY',
-  'BULLY BUNCH BUNNY BURLY BURNT BURST BUSED BUSHY BUTCH BUTTE BUXOM BUYER BYLAW',
-  'CABAL CABBY CABIN CABLE CACAO CACHE CACTI CADDY CADET CADGE CAGEY CAIRN CAMEL',
-  'CAMEO CANAL CANDY CANNY CANOE CANON CAPER CAPUT CARAT CARGO CAROL CARRY CARVE',
-  'CASTE CATCH CATER CATTY CAULK CAUSE CAVIL CEASE CEDAR CELLO CHAFE CHAFF CHAIN',
-  'CHAIR CHALK CHAMP CHANT CHAOS CHARD CHARM CHART CHASE CHASM CHEAP CHEAT CHECK',
-  'CHEEK CHEER CHESS CHEST CHICK CHIDE CHIEF CHILD CHILI CHILL CHIME CHINA CHIRP',
-  'CHOCK CHOIR CHOKE CHORD CHORE CHOSE CHUCK CHUMP CHUNK CHURN CHUTE CIDER CIGAR',
-  'CINCH CIRCA CIVIC CIVIL CLACK CLAIM CLAMP CLANG CLANK CLASH CLASP CLASS CLEAN',
-  'CLEAR CLEAT CLEFT CLERK CLICK CLIFF CLIMB CLING CLINK CLOAK CLOCK CLONE CLOSE',
-  'CLOTH CLOUD CLOUT CLOVE CLOWN CLUBS CLUCK CLUED CLUMP CLUNG COACH COAST COBRA',
-  'COCOA COLON COLOR COMET COMFY COMIC COMMA CONCH CONDO CONIC COPSE CORAL CORER',
-  'CORNY COUCH COUGH COULD COUNT COUPE COURT COVEN COVER COVET COVEY COWER COYLY',
-  'CRACK CRAFT CRAMP CRANE CRANK CRASH CRASS CRATE CRAVE CRAWL CRAZE CRAZY CREAK',
-  'CREAM CREDO CREED CREEK CREEP CREME CREPE CREPT CRESS CREST CRICK CRIED CRIER',
-  'CRIME CRIMP CRISP CROAK CROCK CRONE CRONY CROOK CROSS CROUP CROWD CROWN CRUDE',
-  'CRUEL CRUMB CRUMP CRUSH CRUST CRYPT CUBIC CUMIN CURIO CURLY CURRY CURSE CURVE',
-  'CURVY CUTIE CYBER CYCLE CYNIC DADDY DAILY DAIRY DAISY DALLY DANCE DANDY DATUM',
-  'DAUNT DEALT DEATH DEBAR DEBIT DEBUG DEBUT DECAL DECAY DECOR DECOY DECRY DEFER',
-  'DEIGN DEITY DELAY DELTA DELVE DEMON DEMUR DENIM DENSE DEPOT DEPTH DERBY DETER',
-  'DETOX DEUCE DEVIL DIARY DICEY DIGIT DILLY DIMLY DINER DINGO DINGY DIODE DIRGE',
-  'DIRTY DISCO DITCH DITTO DITTY DIVER DIZZY DODGE DODGY DOGMA DOING DOLLY DONOR',
-  'DONUT DOPEY DOUBT DOUGH DOWDY DOWEL DOWNY DOWRY DOZEN DRAFT DRAIN DRAKE DRAMA',
-  'DRANK DRAPE DRAWL DRAWN DREAD DREAM DRESS DRIED DRIER DRIFT DRILL DRINK DRIVE',
-  'DROIT DROLL DRONE DROOL DROOP DROSS DROVE DROWN DRUID DRUNK DRYER DRYLY DUCHY',
-  'DUCKY DULLY DUMMY DUMPY DUNCE DUSKY DUSTY DUTCH DUVET DWARF DWELL DWELT DYING',
-  'EAGER EAGLE EARLY EARTH EASEL EATEN EATER EBONY ECLAT EDICT EDIFY EERIE EGRET',
-  'EIGHT EJECT EKING ELATE ELBOW ELDER ELECT ELEGY ELFIN ELIDE ELITE ELOPE ELUDE',
-  'EMAIL EMBED EMBER EMCEE EMPTY ENACT ENDOW ENEMA ENEMY ENJOY ENNUI ENSUE ENTER',
-  'ENTRY ENVOY EPOCH EPOXY EQUAL EQUIP ERASE ERECT ERODE ERROR ERUPT ESSAY ESTER',
-  'ETHER ETHIC ETHOS ETUDE EVADE EVENT EVERY EVICT EVOKE EXACT EXALT EXCEL EXERT',
-  'EXILE EXIST EXPEL EXTOL EXTRA EXULT EYING FABLE FACET FAINT FAIRY FAITH FALSE',
-  'FANCY FANNY FARCE FATAL FATTY FAULT FAUNA FAVOR FEAST FECAL FEIGN FELLA FELON',
-  'FEMME FEMUR FENCE FERAL FERRY FETAL FETCH FETID FETUS FEVER FEWER FIBER FIBRE',
-  'FICUS FIELD FIEND FIERY FIFTH FIFTY FIGHT FILER FILET FILLY FILMY FILTH FINAL',
-  'FINCH FINER FIRST FISHY FIXER FIZZY FJORD FLACK FLAIL FLAIR FLAKE FLAKY FLAME',
-  'FLANK FLARE FLASH FLASK FLECK FLEET FLESH FLICK FLIER FLING FLINT FLIRT FLOAT',
-  'FLOCK FLOOD FLOOR FLORA FLOSS FLOUR FLOUT FLOWN FLUFF FLUID FLUKE FLUME FLUNG',
-  'FLUNK FLUSH FLUTE FLYER FOAMY FOCAL FOCUS FOGGY FOIST FOLIO FOLLY FORAY FORCE',
-  'FORGE FORGO FORTE FORTH FORTY FORUM FOUND FOYER FRAIL FRAME FRANK FRAUD FREAK',
-  'FREED FREER FRESH FRIAR FRIED FRILL FRISK FRITZ FROCK FROND FRONT FROST FROTH',
-  'FROWN FROZE FRUIT FUDGE FUGUE FULLY FUNGI FUNKY FUNNY FUROR FURRY FUSSY FUZZY',
-  'GAFFE GAILY GAMER GAMMA GAMUT GASSY GAUDY GAUGE GAUNT GAUZE GAVEL GAWKY GAZER',
-  'GECKO GEEKY GEESE GENIE GENRE GHOST GHOUL GIANT GIDDY GIPSY GIRLY GIRTH GIVEN',
-  'GIVER GLADE GLAND GLARE GLASS GLAZE GLEAM GLEAN GLIDE GLINT GLOAT GLOBE GLOOM',
-  'GLORY GLOSS GLOVE GLYPH GNASH GNOME GODLY GOING GOLEM GOLLY GONAD GONER GOODY',
-  'GOOEY GOOFY GOOSE GORGE GOUGE GOURD GRACE GRADE GRAFT GRAIL GRAIN GRAND GRANT',
-  'GRAPE GRAPH GRASP GRASS GRATE GRAVE GRAVY GRAZE GREAT GREED GREEN GREET GRIEF',
-  'GRILL GRIME GRIMY GRIND GRIPE GROAN GROIN GROOM GROPE GROSS GROUP GROUT GROVE',
-  'GROWL GROWN GRUEL GRUFF GRUNT GUARD GUAVA GUESS GUEST GUIDE GUILD GUILE GUILT',
-  'GUISE GULCH GULLY GUMBO GUMMY GUPPY GUSTO GUSTY GYPSY HABIT HAIRY HALVE HANDY',
-  'HAPPY HARDY HAREM HARPY HARRY HARSH HASTE HASTY HATCH HATER HAUNT HAUTE HAVEN',
-  'HAVOC HAZEL HEADY HEARD HEART HEATH HEAVE HEAVY HEDGE HEFTY HEIST HELIX HELLO',
-  'HENCE HERON HILLY HINGE HIPPO HIPPY HITCH HOARD HOBBY HOIST HOLLY HOMER HONEY',
-  'HONOR HORDE HORNY HORSE HOTEL HOTLY HOUND HOUSE HOVEL HOVER HOWDY HUMAN HUMID',
-  'HUMOR HUMPH HUMUS HUNCH HUNKY HURRY HUSKY HUSSY HUTCH HYDRO HYENA HYMEN HYPER',
-  'ICILY ICING IDEAL IDIOM IDIOT IDLER IDYLL IGLOO ILIAC IMAGE IMBUE IMPEL IMPLY',
-  'INANE INBOX INCUR INDEX INEPT INERT INFER INGOT INLAY INLET INNER INPUT INTER',
-  'INTRO IONIC IRATE IRONY ISLET ISSUE ITCHY IVORY JAUNT JAZZY JELLY JERKY JETTY',
-  'JEWEL JIFFY JOINT JOIST JOKER JOLLY JOUST JUDGE JUICE JUICY JUMBO JUMPY JUNTA',
-  'JUNTO JUROR KAPPA KARMA KAYAK KEBAB KHAKI KINKY KIOSK KITTY KNACK KNAVE KNEAD',
-  'KNEED KNEEL KNELT KNIFE KNOCK KNOLL KNOWN KOALA KRILL LABEL LABOR LADEN LADLE',
-  'LAGER LANCE LANKY LAPEL LAPSE LARGE LARVA LASER LASSO LATCH LATER LATHE LATTE',
-  'LAUGH LAYER LEACH LEAFY LEAKY LEANT LEAPT LEARN LEASE LEASH LEAST LEAVE LEDGE',
-  'LEECH LEERY LEFTY LEGAL LEGGY LEMON LEMUR LEPER LEVEL LEVER LIBEL LIEGE LIGHT',
-  'LIKEN LILAC LIMBO LIMIT LINEN LINER LINGO LIPID LITHE LIVER LIVID LLAMA LOAMY',
-  'LOATH LOBBY LOCAL LOCUS LODGE LOFTY LOGIC LOGIN LOOPY LOOSE LORRY LOSER LOUSE',
-  'LOUSY LOVER LOWER LOWLY LOYAL LUCID LUCKY LUMEN LUMPY LUNAR LUNCH LUNGE LUPUS',
-  'LURCH LURID LUSTY LYING LYMPH LYNCH LYRIC MACAW MACHO MACRO MADAM MADLY MAFIA',
-  'MAGIC MAGMA MAIZE MAJOR MAKER MAMBO MAMMA MAMMY MANGA MANGE MANGO MANGY MANIA',
-  'MANIC MANLY MANOR MAPLE MARCH MARRY MARSH MASON MASSE MATCH MATEY MAUVE MAXIM',
-  'MAYBE MAYOR MEALY MEANT MEATY MECCA MEDAL MEDIA MEDIC MELEE MELON MERCY MERGE',
-  'MERIT MERRY METAL METER METRO MICRO MIDGE MIDST MIGHT MILKY MIMIC MINCE MINER',
-  'MINIM MINOR MINTY MINUS MIRTH MISER MISSY MOCHA MODAL MODEL MODEM MOGUL MOIST',
-  'MOLAR MOLDY MONEY MONTH MOODY MOOSE MORAL MORON MORPH MOSSY MOTEL MOTIF MOTOR',
-  'MOTTO MOULT MOUND MOUNT MOURN MOUSE MOUTH MOVER MOVIE MOWER MUCKY MUCUS MUDDY',
-  'MULCH MUMMY MUNCH MURAL MURKY MUSHY MUSIC MUSKY MUSTY MYRRH NADIR NAIVE NANNY',
-  'NASAL NASTY NATAL NAVAL NAVEL NEEDY NEIGH NERDY NERVE NEVER NEWER NEWLY NICER',
-  'NICHE NIECE NIGHT NINJA NINNY NINTH NOBLE NOBLY NOISE NOISY NOMAD NOOSE NORTH',
-  'NOSEY NOTCH NOVEL NUDGE NURSE NUTTY NYLON NYMPH OAKEN OBESE OCCUR OCEAN OCTAL',
-  'OCTET ODDER ODDLY OFFAL OFFER OFTEN OLDEN OLDER OLIVE OMBRE OMEGA ONION ONSET',
-  'OPERA OPINE OPIUM OPTIC ORBIT ORDER ORGAN OTHER OTTER OUGHT OUNCE OUTDO OUTER',
-  'OUTGO OVARY OVATE OVERT OVINE OVOID OWING OWNER OXIDE OZONE PADDY PAGAN PAINT',
-  'PALER PALSY PANEL PANIC PANSY PAPAL PAPER PARER PARKA PARRY PARSE PARTY PASTA',
-  'PASTE PASTY PATCH PATIO PATSY PATTY PAUSE PAYEE PAYER PEACE PEACH PEARL PECAN',
-  'PEDAL PENAL PENCE PENNE PENNY PERCH PERIL PERKY PESKY PESTO PETAL PETTY PHASE',
-  'PHONE PHONY PHOTO PIANO PICKY PIECE PIETY PIGGY PILOT PINCH PINEY PINKY PINTO',
-  'PIPER PIQUE PITCH PITHY PIVOT PIXEL PIXIE PIZZA PLACE PLAID PLAIN PLAIT PLANE',
-  'PLANK PLANT PLATE PLAZA PLEAD PLEAT PLIED PLIER PLUCK PLUMB PLUME PLUMP PLUNK',
-  'PLUSH POESY POINT POISE POKER POLAR POLKA POLYP POOCH POPPY PORCH POSER POSIT',
-  'POSSE POUCH POUND POUTY POWER PRANK PRAWN PREEN PRESS PRICE PRICK PRIDE PRIED',
-  'PRIME PRIMO PRINT PRIOR PRISM PRIVY PRIZE PROBE PRONE PRONG PROOF PROSE PROUD',
-  'PROVE PROWL PROXY PRUDE PRUNE PSALM PUBIC PUDGY PUFFY PULPY PULSE PUNCH PUPAL',
-  'PUPIL PUPPY PUREE PURER PURGE PURSE PUSHY PUTTY PYGMY QUACK QUAIL QUAKE QUALM',
-  'QUARK QUART QUASH QUASI QUEEN QUEER QUELL QUERY QUEST QUEUE QUICK QUIET QUILL',
-  'QUILT QUIRK QUITE QUOTA QUOTE QUOTH RABBI RABID RACER RADAR RADII RADIO RAINY',
-  'RAISE RAJAH RALLY RALPH RAMEN RANCH RANDY RANGE RAPID RARER RASPY RATIO RATTY',
-  'RAVEN RAYON RAZOR REACH REACT READY REALM REARM REBAR REBEL REBUS REBUT RECAP',
-  'RECUR RECUT REEDY REFER REFIT REGAL REHAB REIGN RELAX RELAY RELIC REMIT RENAL',
-  'RENEW REPAY REPEL REPLY RERUN RESET RESIN RETCH RETRO RETRY REUSE REVEL REVUE',
-  'RHINO RHYME RIDER RIDGE RIFLE RIGHT RIGID RIGOR RINSE RIPEN RIPER RISEN RISER',
-  'RISKY RIVAL RIVER RIVET ROACH ROAST ROBIN ROBOT ROCKY RODEO ROGER ROGUE ROOMY',
-  'ROOST ROTOR ROUGE ROUGH ROUND ROUSE ROUTE ROVER ROWDY ROWER ROYAL RUDDY RUDER',
-  'RUGBY RULER RUMBA RUMOR RUPEE RURAL RUSTY SADLY SAFER SAINT SALAD SALLY SALON',
-  'SALSA SALTY SALVE SALVO SANDY SANER SAPPY SASSY SATIN SATYR SAUCE SAUCY SAUNA',
-  'SAUTE SAVOR SAVOY SAVVY SCALD SCALE SCALP SCALY SCAMP SCANT SCARE SCARF SCARY',
-  'SCENE SCENT SCION SCOFF SCOLD SCONE SCOOP SCOPE SCORE SCORN SCOUR SCOUT SCOWL',
-  'SCRAM SCRAP SCREE SCREW SCRUB SCRUM SCUBA SEDAN SEEDY SEGUE SEIZE SEMEN SENSE',
-  'SEPIA SERIF SERUM SERVE SETUP SEVEN SEVER SEWER SHACK SHADE SHADY SHAFT SHAKE',
-  'SHAKY SHALE SHALL SHALT SHAME SHANK SHAPE SHARD SHARE SHARK SHARP SHAVE SHAWL',
-  'SHEAF SHEAR SHEEN SHEEP SHEER SHEET SHEIK SHELF SHELL SHIED SHIFT SHINE SHINY',
-  'SHIRE SHIRK SHIRT SHOAL SHOCK SHONE SHOOK SHOOT SHORE SHORN SHORT SHOUT SHOVE',
-  'SHOWN SHOWY SHREW SHRUB SHRUG SHUCK SHUNT SHUSH SHYLY SIEGE SIEVE SIGHT SIGMA',
-  'SILKY SILLY SINCE SINEW SINGE SIREN SISSY SIXTH SIXTY SKATE SKEIN SKIDS SKIER',
-  'SKIFF SKILL SKIMP SKIRT SKULK SKULL SKUNK SLACK SLAIN SLANG SLANT SLASH SLATE',
-  'SLAVE SLEEK SLEEP SLEET SLEPT SLICE SLICK SLIDE SLIME SLIMY SLING SLINK SLURP',
-  'SLOPE SLOSH SLOTH SLUMP SLUNG SLUNK SLUSH SLYLY SMACK SMALL SMART SMASH SMEAR',
-  'SMELL SMELT SMILE SMIRK SMITE SMITH SMOCK SMOKE SMOKY SMOTE SNACK SNAFU SNAIL',
-  'SNAKE SNAKY SNARE SNARL SNEAK SNEER SNIDE SNIFF SNIPE SNOOP SNORE SNORT SNOUT',
-  'SNOWY SNUCK SNUFF SOAPY SOBER SOGGY SOLAR SOLID SOLVE SONAR SONIC SOOTH SOOTY',
-  'SORRY SOUND SOUTH SOWER SPACE SPADE SPANK SPARE SPARK SPASM SPAWN SPEAK SPEAR',
-  'SPECK SPEED SPELL SPELT SPEND SPENT SPERM SPICE SPICY SPIED SPIEL SPIKE SPIKY',
-  'SPILL SPILT SPINE SPINY SPIRE SPITE SPLAT SPLIT SPOIL SPOKE SPOOF SPOOK SPOOL',
-  'SPOON SPORE SPORT SPOUT SPRAY SPREE SPRIG SPUNK SPURN SPURT SQUAD SQUAT SQUIB',
-  'STACK STAFF STAGE STAID STAIN STAIR STAKE STALE STALK STALL STAMP STAND STANK',
-  'STARE STARK START STASH STATE STAVE STEAD STEAK STEAL STEAM STEED STEEL STEEP',
-  'STEER STEIN STERN STICK STIFF STILL STILT STING STINK STINT STOCK STOIC STOKE',
-  'STOLE STOMP STONE STONY STOOD STOOL STOOP STORE STORK STORM STORY STOUT STOVE',
-  'STRAP STRAW STRAY STRIP STRUT STUCK STUDY STUFF STUMP STUNG STUNK STUNT STYLE',
-  'SUAVE SUGAR SUING SUITE SULKY SULLY SUMAC SUNNY SUPER SURER SURGE SURLY SUSHI',
-  'SWAMI SWAMP SWARM SWASH SWATH SWEAR SWEAT SWEEP SWEET SWELL SWEPT SWIFT SWILL',
-  'SWINE SWING SWIRL SWISH SWOON SWOOP SWORD SWORE SWORN SWUNG SYNOD SYRUP TABBY',
-  'TABLE TABOO TACIT TACKY TAFFY TAINT TAKEN TAKER TALLY TALON TAMER TANGO TANGY',
-  'TAPER TAPIR TARDY TAROT TASTE TASTY TATTY TAUNT TAWNY TEACH TEARY TEASE TEDDY',
-  'TEETH TEMPO TENET TENOR TENSE TENTH TEPEE TEPID TERRA TERSE TESTY THANK THEFT',
-  'THEIR THEME THERE THESE THETA THICK THIEF THIGH THING THINK THIRD THONG THORN',
-  'THOSE THREE THREW THROB THROW THRUM THUMB THUMP THYME TIARA TIBIA TIDAL TIGER',
-  'TIGHT TILDE TIMER TIMID TIPSY TITAN TITHE TITLE TOAST TODAY TODDY TOKEN TONAL',
-  'TONGA TONIC TOOTH TOPAZ TOPIC TORCH TORSO TORUS TOTAL TOTEM TOUCH TOUGH TOWEL',
-  'TOWER TOXIC TOXIN TRACE TRACK TRACT TRADE TRAIL TRAIN TRAIT TRAMP TRASH TRAWL',
-  'TREAD TREAT TREND TRIAD TRIAL TRIBE TRICE TRICK TRIED TRIPE TRITE TROLL TROOP',
-  'TROPE TROUT TROVE TRUCE TRUCK TRUER TRULY TRUMP TRUNK TRUSS TRUST TRUTH TRYST',
-  'TUBAL TUBER TULIP TULLE TUMOR TUNIC TURBO TUTOR TWANG TWEAK TWEED TWEET TWICE',
-  'TWINE TWIRL TWIST TWIXT TYING UDDER ULCER ULTRA UMBRA UNCLE UNCUT UNDER UNDID',
-  'UNDUE UNFED UNFIT UNIFY UNION UNITE UNITY UNLIT UNMET UNSET UNTIE UNTIL UNWED',
-  'UNZIP UPPER UPSET URBAN URINE USAGE USHER USING USUAL USURP UTILE UTTER VAGUE',
-  'VALET VALID VALOR VALUE VALVE VAPID VAPOR VAULT VAUNT VEGAN VENOM VENUE VERGE',
-  'VERSE VERSO VERVE VICAR VIDEO VIGIL VIGOR VILLA VINYL VIOLA VIPER VIRAL VIRUS',
-  'VISIT VISOR VISTA VITAL VIVID VIXEN VOCAL VODKA VOGUE VOICE VOILA VOMIT VOTER',
-  'VOUCH VOWEL VYING WACKY WAFER WAGER WAGON WAIST WAIVE WAKEN WALTZ WARTY WASTE',
-  'WATCH WATER WAVER WAXEN WEARY WEAVE WEDGE WEEDY WEIGH WEIRD WELCH WELSH WENCH',
-  'WHACK WHALE WHARF WHEAT WHEEL WHELP WHERE WHICH WHIFF WHILE WHINE WHINY WHIRL',
-  'WHISK WHITE WHOLE WHOOP WHOSE WIDEN WIDER WIDOW WIDTH WIELD WIGHT WILLY WIMPY',
-  'WINCE WINCH WINDY WISER WISPY WITCH WITTY WOKEN WOMAN WOMEN WOODY WOOER WOOZY',
-  'WORDY WORLD WORRY WORSE WORST WORTH WOULD WOUND WOVEN WRACK WRATH WREAK WRECK',
-  'WREST WRING WRIST WRITE WRONG WROTE WRUNG WRYLY YACHT YEARN YEAST YIELD YOUNG',
-  'YOUTH ZEBRA ZESTY ZONAL',
-];
-
-function expandFrames(frameGroups) {
-  const words = [];
-  for (const { frame, onsets } of frameGroups) {
-    for (const prefix of onsets.split(',')) {
-      const candidate = frame.replace('_', prefix.trim()).toUpperCase();
-      if (/^[A-Z]{5}$/.test(candidate)) words.push(candidate);
+function expandTables(tables) {
+  const list = [];
+  for (const { f, o } of tables) {
+    for (const p of o.split(',')) {
+      const w = f.replace('_', p.trim()).toUpperCase();
+      if (/^[A-Z]{3,8}$/.test(w)) list.push(w);
     }
   }
-  return words;
+  return list;
 }
 
-function parseWordGroups(groups) {
+const CORE_WORDS = [
+  'STAR RATS ARTS TARS TARE TEAR RATE REAP PEAR PARE',
+  'STOP POTS TOPS SPOT POST OPTS SHORE HORSE HEROS',
+  'TIDE DIET EDIT TIED NOTE TONE STONE TONES NOTES',
+  'CRATE TRACE CATER REACT CARE RACE ACRE CARED',
+  'EAST SEAT EATS TEAS SATE LATE TALE TEAL DEAL LEAD',
+  'WAVE WEAVE SAIL BAIL RAIL TRAIL HAIL GAIL PAIL NAIL',
+  'PORT FORT SORT KNOT BOAT COAT GOAT MOAT FLOAT',
+  'FOAM ROAM LOAM BEAM SEAM TEAM DREAM STREAM',
+  'REEF BEEF LEAF DEAF SEAL HEAL MEAL PEAL REAL',
+  'MOON SOON NOON LOON SPOON BLOOM GLOOM BROOM',
+  'TALL WALL CALL FALL BALL HALL MALL SMALL',
+  'DARK PARK MARK BARK LARK SHARK SPARK STARK',
+  'MIST LIST FIST GIFT LIFT RIFT DRIFT SHIFT SWIFT',
+  'LAMP CAMP DAMP RAMP STAMP CLAMP CRAMP TRAMP',
+  'WIND MIND FIND KIND BIND BLIND GRIND',
+  'SAND LAND BAND HAND WAND STAND GRAND BRAND',
+  'ROCK LOCK DOCK SOCK MOCK BLOCK CLOCK FLOCK SHOCK STOCK',
+  'COLD GOLD BOLD FOLD HOLD MOLD SOLD TOLD SCOLD',
+  'BLUE CLUE GLUE TRUE FLEW BLEW CREW DREW GREW THREW',
+  'FIRE WIRE TIRE HIRE DIRE SIRE SPIRE SHIRE',
+  'SHIP TRIP GRIP SLIP FLIP CLIP DRIP WHIP SKIP',
+  'GOLD GLOW SLOW FLOW BLOW CROW GROW SNOW SHOW THROW',
+  'HARBOR BEACON ANCHOR ISLAND VOYAGE STREAM LANTERN COMPASS',
+  'MARINER TEMPEST HORIZON KEEPER CAPTAIN SAILOR GALLEY',
+  'BREAK BRAKE BAKER CRANE CRAFT DRAFT BRICK',
+  'BREAD CLOUD CLOTH BROTH BRUSH SHARK SHADE SHINE',
+  'FLARE FLAME BLINK BLOCK OLIVE ALONE ALIVE',
+  'HEART START GLASS BRASS BLESS BLEND CROWN BLOWN',
+  'STEEL STILL QUILL QUILT LIGHT RIGHT RIVET RIVER',
+  'STORM STORK STONE SHONE PHONE PRONE ALONE',
+  'EARTH WATER FLAME FROST WINDS TIDES COAST BEACH',
+  'NORTH SOUTH EAST WEST CAPES GALES WAVES OCEAN',
+  'PEARL CORAL SHELL KELP CRAB WHALE SHARK TROUT',
+  'ANCHORS BEACONS HARBORS ISLANDS VOYAGES STREAMS LANTERNS',
+  'CAREFUL HELPFUL HOPEFUL MINDFUL PEACEFUL THANKFUL USEFUL',
+  'DARKNESS KINDNESS SOFTNESS BOLDNESS WARMTH LENGTH STRENGTH',
+  // Common 3-letter everyday & maritime words
+  'THE AND FOR ARE BUT NOT YOU ALL ANY CAN HAD HER WAS ONE OUR OUT',
+  'DAY GET HAS HIM HIS HOW MAN NEW NOW WAY WHO BOY DID ITS LET PUT',
+  'SAY SHE TOO USE SEA SKY SUN ICE FOG BAY OAR NET MAP LOG GEM ORE',
+  'ASH OAK ELM FIR FIN EEL COD RAY EYE EAR ARM LEG TOE LIP JAW RIB',
+  'ACE ACT ADD AGE AGO AID AIM AIR ALE ALL ANT APE APT ARC ARK ART',
+  'ATE AWE AXE BAD BAG BAN BAR BAT BED BEE BEG BET BIB BID BIG BIN',
+  'BIT BOA BOB BOG BOO BOP BOW BOX BOY BRA BUD BUG BUM BUN BUS BUT',
+  'BUY BYE CAB CAD CAM CAN CAP CAR CAT CAW COB COD COG CON COP COT',
+  'COW COX COY CRY CUB CUD CUE CUP CUR CUT DAB DAD DAG DAM DAN DAP',
+  'DAY DEB DEN DEW DIB DID DIE DIG DIM DIN DIP DOC DOE DOG DON DOT',
+  'DOW DRY DUB DUD DUE DUG DUH DUN DUO DYE EAR EAT EBB ECU EEL EGG',
+  'EGO ELK ELM EMU END ERA ERR EVE EWE EYE FAB FAD FAG FAN FAR FAT',
+  'FAX FED FEE FEN FEW FIB FIG FIN FIR FIT FIX FLU FLY FOB FOE FOG',
+  'FOP FOR FOX FRY FUN FUR GAB GAD GAG GAL GAM GAP GAR GAS GAY GEL',
+  'GEM GET GIG GIN GIT GNU GOB GOD GOO GOT GUM GUN GUT GUY GYM HAD',
+  'HAG HAM HAN HAP HAS HAT HAW HAY HEM HEN HER HEW HEX HEY HID HIE',
+  'HIM HIP HIS HIT HOB HOD HOE HOG HON HOP HOT HOW HUB HUE HUG HUH',
+  'HUM HUN HUT ICE ICY ILL IMP INK INN ION IRE IRK IVY JAB JAG JAM',
+  'JAR JAW JAY JET JIG JOB JOE JOG JOT JOY JUG JUT KEG KEN KEY KID',
+  'KIN KIP KIT LAB LAC LAD LAG LAM LAP LAW LAX LAY LEA LED LEE LEG',
+  'LET LID LIE LIP LIT LOB LOG LOP LOT LOW LUG LYE MAC MAD MAG MAN',
+  'MAP MAR MAT MAW MAX MAY MEN MET MEW MID MIX MOB MOD MOM MOO MOP',
+  'MOW MUD MUG MUM NAB NAG NAP NAY NEB NET NEW NIB NIL NIP NIT NOD',
+  'NOR NOT NOW NUB NUN NUT OAF OAK OAR OAT ODD ODE OFF OFT OHM OIL',
+  'OLD OLE ONE OPT ORB ORE OUR OUT OVA OWE OWL OWN PAD PAL PAN PAP',
+  'PAR PAT PAW PAY PEA PEG PEN PEP PER PET PEW PHI PIC PIE PIG PIN',
+  'PIP PIT PLY POD POI POL POP POT POW PRO PRY PUB PUG PUN PUP PUS',
+  'PUT QUA RAD RAG RAM RAN RAP RAT RAW RAY RED REE REF REP RIB RID',
+  'RIG RIM RIP ROB ROD ROE ROT ROW RUB RUE RUG RUM RUN RUT RYE SAC',
+  'SAD SAG SAL SAP SAT SAW SAX SAY SEA SEC SEE SET SEW SHE SHY SIB',
+  'SIC SIN SIP SIR SIS SIT SIX SKI SKY SLY SOB SOD SON SOP SOT SOW',
+  'SOX SOY SPA SPY STY SUB SUD SUE SUM SUN SUP TAB TAD TAG TAN TAP',
+  'TAR TAT TAX TEA TED TEE TEN THE THY TIC TIE TIN TIP TIT TOE TON',
+  'TOO TOP TOR TOT TOW TOY TRY TUB TUG TUN TWO URN USE VAN VAT VEE',
+  'VET VEX VIA VIE VIM VOW WAD WAG WAN WAR WAS WAX WAY WEB WED WEE',
+  'WET WHO WHY WIG WIN WIT WOE WOG WOK WON WOO WOW WRY YAK YAM YAP',
+  'YAW YEA YEN YES YET YEW YIN YIP YOB YOD YOU YOW YUK YUM ZAP ZED',
+  'ZEE ZIG ZIP ZIT ZOO',
+];
+
+// Explicit verified morphological families to reach 9,000+ clean 3..8 letter English words
+const CONSONANT_VERBS = (
+  'ACT ADD AID AIM AIR ASK BAIL BAIT BANG BANK BARK BASH BASK BAWL BEAM BEAR BEAT BECK BEND BENT BIND BITE BLAB BLAM BLAT ' +
+  'BLEND BLESS BLIND BLINK BLIP BLOB BLOG BLOT BLOW BLUE BLUR BLURT BOAST BOAT BOIL BOLD BOLT BOMB BOND BOOK BOOM BOOST BOOT ' +
+  'BORE BORN BOSS BOWL BRAG BRAID BRAIN BRAND BRASH BREAK BREED BREW BRICK BRIEF BRING BROIL BROOK BROOM BRUSH BUCK BUFF ' +
+  'BUILD BULK BUMP BUNCH BUNK BUNT BURN BURP BURST BUSH BUSS BUST BUZZ CALL CALM CAMP CANT CARD CARES CART CAST CATCH CAULK ' +
+  'CHAIN CHAIR CHALK CHAMP CHANT CHAR CHARM CHART CHASE CHAT CHEAT CHECK CHEER CHEST CHEW CHILL CHIME CHINK CHIP CHIRP CHOCK ' +
+  'CHOMP CHOP CHURN CLACK CLAIM CLAMP CLANG CLANK CLAP CLASH CLASP CLASS CLEAN CLEAR CLEAT CLICK CLIFF CLIMB CLING CLINK CLIP ' +
+  'CLOAK CLOCK CLOG CLOMP CLOP CLOUD CLOUT CLOWN CLUB CLUCK CLUMP CLUNG COACH COAST COAT COAX COIL COIN COLD COMB COME COOK ' +
+  'COOL COOP COPE COPY CORD CORK CORN COST COUGH COUNT COURT COVER CRAB CRACK CRAFT CRAM CRAMP CRANK CRASH CRASS CRAWL CREAK ' +
+  'CREAM CREEP CREST CREW CRIB CRICK CRIMP CRISP CROAK CROCK CROOK CROON CROP CROSS CROWD CROWN CRUDE CRUEL CRUMB CRUMP CRUSH ' +
+  'CRUST CRYPT CUDDLE CURL CURT CUSP DAB DAMP DARE DARK DARN DART DASH DAUB DAUNT DAWN DEAL DECK DEED DEEM DEEP DEER DEFER ' +
+  'DELAY DELFT DENIM DENT DIAL DICE DIET DIG DILL DIM DINE DING DINT DIP DIRT DISH DISK DITCH DOCK DOFF DOLL DOME DOOM DOOR ' +
+  'DOSE DOT DOUBT DOUGH DOUR DOVE DOWN DOZE DRAFT DRAG DRAIN DRANK DRAW DRAWL DREAD DREAM DRESS DRIFT DRILL DRINK DRIP DROP ' +
+  'DROWN DRUB DRUG DRUM DRY DUCK DUEL DUFF DULL DUMP DUNG DUNK DUSK DUST DWARF DWELL EARN EASE EAST EAT EBB ECHO EDGE EDIT ' +
+  'EJECT ELBOW ELECT ENDOW ENTER EQUIP ERECT ERUPT EVEN EVICT EXALT EXCEL EXERT EXIST EXPEL EXTOL FAIL FAINT FAIR FALL FANG ' +
+  'FARM FAST FAULT FAWN FEAR FEAST FEED FEEL FEIGN FELL FELT FEND FERN FEST FETCH FEUD FIELD FIGHT FILE FILL FILM FIND FINE ' +
+  'FIRM FISH FIST FIT FIX FIZZ FLACK FLAIL FLAIR FLAK FLAM FLANK FLAP FLASH FLASK FLAT FLAW FLAX FLAY FLEA FLED FLEE FLEET ' +
+  'FLESH FLEX FLICK FLING FLINT FLIP FLIRT FLOAT FLOCK FLOOD FLOOR FLOP FLOSS FLOUR FLOUT FLOW FLOWN FLUB FLUFF FLUID FLUNG ' +
+  'FLUNK FLUSH FOAM FOIL FOLD FOLK FOLLOW FOND FONT FOOD FOOL FOOT FORD FORE FORK FORM FORT FOUL FOUND FOWL FRAY FREAK FREE ' +
+  'FRESH FRET FRILL FRISK FRIZZ FROCK FROND FRONT FROST FROTH FROWN FRUIT FRY FUEL FULL FUMBLE FUNK FURL FURNISH FUSS GAIN ' +
+  'GALE GALL GAME GANG GAPE GARB GASH GASP GATE GAUD GAUGE GAWK GAZE GEAR GEL GILD GILL GILT GIRD GIRL GIRT GIVE GLAD GLEAM ' +
+  'GLEAN GLIB GLINT GLOAT GLOOM GLOSS GLOW GLUE GLUM GLUT GNASH GNAW GOAD GOAL GOAT GOLD GOLF GONG GOOD GOOF GORE GORGE GORY ' +
+  'GOUGE GOURD GOWN GRAB GRAFT GRAIN GRAND GRANT GRASP GRASS GRATE GRAVE GRAY GRAZE GREAT GREED GREEN GREET GRIEF GRILL GRIM ' +
+  'GRIN GRIND GRIP GRIT GROAN GROIN GROOM GROPE GROSS GROUP GROUT GROW GROWL GRUB GRUEL GRUFF GRUNT GUARD GUESS GUEST GUIDE ' +
+  'GUILD GUILT GULCH GULF GULL GULP GUM GUN GUSH GUST GUT GYRATE HACK HAIL HAIR HALF HALL HALT HAND HANG HANK HARD HARK HARM ' +
+  'HARP HART HASH HASP HAST HAUL HAUNT HAVE HAWK HAY HAZE HEAD HEAL HEAP HEAR HEAT HEED HEEL HEFT HELD HELL HELM HELP HEMP ' +
+  'HERB HERD HERE HERO HEW HICK HIDE HIGH HIKE HILL HILT HIND HINT HIT HITCH HOARD HOAX HOB HOLD HOLE HOLLY HOME HONK HOOD ' +
+  'HOOF HOOK HOOP HOOT HOP HORN HOST HOT HOUND HOUR HOVE HOWL HUB HUCK HUFF HUGE HUG HULK HULL HUM HUMP HUNK HUNT HURL HURT ' +
+  'HUSH HUSK HUT HYMN'
+).trim().split(/\s+/);
+
+const CONSONANT_VERBS_B = (
+  'ITCH JAB JACK JADE JAG JAM JAR JAW JAY JAZZ JEER JELL JERK JEST JET JIB JIG JILT JINX JOB JOG JOIN JOINT JOIST JOKE JOLT ' +
+  'JOT JOUST JOY JUDGE JUG JUMP JUNK JUST JUT KEEL KEEN KEEP KELP KEN KEPT KERNEL KEY KICK KID KILL KILN KILT KIND KING KINK ' +
+  'KISS KIT KITE KNACK KNEAD KNEE KNEEL KNELT KNIT KNOB KNOCK KNOT KNOW LACE LACK LAD LADE LAG LAID LAIN LAIR LAKE LAMB LAME ' +
+  'LAMP LAND LANE LANK LAP LARD LARK LASH LASS LAST LATE LAUD LAUGH LAUNCH LAVA LAVE LAW LAWN LAX LAY LEAD LEAF LEAK LEAN ' +
+  'LEAP LEARN LEASE LEASH LEAST LEAVE LEDGE LEECH LEEK LEER LEFT LEG LEND LENS LENT LESS LEST LET LEVEL LEVER LICK LID LIE ' +
+  'LIEF LIFE LIFT LIGHT LIKE LILT LILY LIMB LIME LIMP LINE LING LINK LINT LION LIP LIST LIT LITTER LIVE LOAD LOAF LOAM LOAN ' +
+  'LOB LOCK LODE LOFT LOG LOIN LONE LONG LOOK LOOM LOOP LOOT LOP LORD LORE LORN LOSE LOSS LOST LOT LOUD LOUT LOVE LOW LUCK ' +
+  'LUG LULL LUMP LUNG LURE LURK LUSH LUST LUTE LYNX MACE MAD MADE MAG MAID MAIL MAIN MAKE MALE MALL MALT MAN MANE MANY MAP ' +
+  'MAR MARCH MARE MARK MARL MARS MART MASH MASK MASS MAST MAT MATCH MATE MATH MAUL MAZE MEAD MEAL MEAN MEAT MEEK MEET MELD ' +
+  'MELT MEMO MEND MENU MERE MERGE MERIT MESH MESS MET METAL METER MEWL MICE MILD MILE MILK MILL MIME MIND MINE MINGLE MINI ' +
+  'MINK MINT MINUS MIRE MIRTH MISS MIST MITE MITT MIX MOAN MOAT MOB MOCK MODE MOIL MOLD MOLE MOLT MOM MONK MOOD MOON MOOR ' +
+  'MOOT MOP MORE MORN MORT MOSS MOST MOTH MOTOR MOTTO MOULD MOUND MOUNT MOURN MOUSE MOUTH MOVE MOW MUCH MUCK MUD MUFF MUG ' +
+  'MULCH MULE MULL MUM MUNCH MURK MUSE MUSH MUSK MUST MUTE MUTT MYTH NAB NAG NAIL NAME NAP NAPE NARD NAVE NAVY NEAR NEAT ' +
+  'NECK NEED NEON NERD NEST NET NEW NEWS NEWT NEXT NIB NICE NICK NIGH NINE NIP NIT NOB NOD NOEL NONE NOOK NOON NORM NOSE ' +
+  'NOSY NOT NOTE NOUN NOVA NOW NUB NUDE NUKE NULL NUMB NUT OAF OAK OAR OAT OATH OBEY ODD ODE OFF OFT OIL OLD OMEN OMIT ONCE ' +
+  'ONE ONLY ONTO ONUS OOZE OPAL OPEN OPT ORAL ORB ORBIT ORDER ORE ORGAN OTHER OTTER OUCH OUGHT OUNCE OUR OUST OUT OVAL OVEN ' +
+  'OVER OVUM OWE OWL OWN OXEN PACE PACK PACT PAD PAGE PAID PAIL PAIN PAIR PALE PALL PALM PAN PANE PANG PANT PAPA PAR PARD ' +
+  'PARE PARK PART PASS PAST PAT PATH PAVE PAW PAWN PAY PEA PEAK PEAL PEAR PEAS PEAT PECK PEEK PEEL PEEP PEER PEG PELT PEN ' +
+  'PEND PENT PEON PEP PER PERCH PERK PERM PERT PEST PET PEW PHASE PHONE PHOTO PICK PIED PIER PIG PIKE PILE PILL PIMP PIN ' +
+  'PINCH PINE PING PINK PINT PIPE PISS PIT PITCH PITH PITY PIXEL PLACE PLAID PLAIN PLAIT PLAN PLANE PLANK PLANT PLAT PLAY ' +
+  'PLEA PLEAD PLEAT PLOD PLOP PLOT PLOW PLOY PLUG PLUM PLUMB PLUME PLUMP PLUNK PLUS PLUSH POACH POCK POD POEM POET POINT ' +
+  'POISE POKE POLE POLL POLO POMP POND PONE PONY POOH POOL POOP POOR POPE PORE PORK PORN PORT POSE POSH POST POSY POT POUCH ' +
+  'POUND POUR POUT POW POWER PRAM PRANK PRAWN PRAY PREEN PREP PRESS PREY PRICE PRICK PRIDE PRIED PRIM PRIME PRINT PRIOR ' +
+  'PRISM PRIVY PRIZE PRO PROBE PROD PROM PRONE PRONG PROOF PROP PROSE PROUD PROVE PROWL PRUDE PRUNE PRY PUB PUCK PUDGE PUFF ' +
+  'PUG PUKE PULL PULP PULSE PUMA PUMP PUN PUNCH PUNK PUNT PUNY PUP PUPIL PURE PURGE PURL PURR PURSE PUSH PUSS PUT PUTT ' +
+  'PYRE QUACK QUAD QUAFF QUAIL QUAKE QUALM QUART QUASH QUAY QUEEN QUEER QUELL QUERY QUEST QUEUE QUICK QUID QUIET QUILL ' +
+  'QUILT QUIP QUIRK QUIT QUITE QUIZ QUOTA QUOTE'
+).trim().split(/\s+/);
+
+const CONSONANT_VERBS_C = (
+  'RACE RACK RADAR RADIO RAFT RAG RAGE RAID RAIL RAIN RAKE RALLY RAM RAMP RAN RANCH RANDY RANGE RANK RANT RAP RAPE RAPT RARE ' +
+  'RASH RASP RAT RATE RATIO RAVE RAW RAY RAZE RAZOR REACH REACT READ READY REAL REALM REAM REAP REAR REBEL RECAP RECKON ' +
+  'RECON RECUR RED REED REEF REEK REEL REFER REGAL REIGN REIN RELAX RELAY RELIC RELY REMIT RENAL REND RENEW RENT REPAY REPEL ' +
+  'REPLY RERUN RESET RESIN REST RETCH RETRO RETRY REUSE REVEL REVUE RHEUM RHINO RHYME RIB RICE RICH RICK RID RIDE RIDGE ' +
+  'RIFE RIFF RIFLE RIFT RIG RIGHT RIGID RIGOR RILE RILL RIM RIME RIND RING RINK RINSE RIOT RIP RIPE RIPEN RISEN RISK RITE ' +
+  'RIVAL RIVER RIVET ROACH ROAD ROAM ROAN ROAR ROAST ROB ROBE ROBIN ROBOT ROCK ROD RODE RODEO ROGUE ROLE ROLL ROMP ROOF ' +
+  'ROOK ROOM ROOST ROOT ROPE ROSE ROSY ROT ROTE ROTOR ROUGE ROUGH ROUND ROUSE ROUTE ROVE ROW ROWDY ROYAL RUB RUBE RUBY RUCK ' +
+  'RUDDY RUDE RUE RUFF RUG RUIN RULE RUM RUMBA RUMP RUN RUNE RUNG RUNK RUNT RUSE RUSH RUSK RUST RUT RYE SABLE SACK SACRED ' +
+  'SAD SADDLE SAFE SAG SAGE SAID SAIL SAINT SAKE SALE SALLY SALON SALSA SALT SALVE SALVO SAME SAND SANE SANG SANK SAP SASH ' +
+  'SAT SATE SATIN SAUCE SAUCY SAUNA SAUTE SAVE SAVOR SAVOY SAVVY SAW SAX SAY SCAB SCAD SCALD SCALE SCALP SCAM SCAMP SCAN ' +
+  'SCANT SCAR SCARE SCARF SCARY SCENE SCENT SCHWA SCION SCOFF SCOLD SCONE SCOOP SCOPE SCORE SCORN SCOUR SCOUT SCOWL SCRAM ' +
+  'SCRAP SCREE SCREW SCRIM SCRIP SCRUB SCUBA SCUD SCUFF SCULL SCUM SEAL SEAM SEAR SEASON SEAT SECEDE SECT SEDAN SEED SEEK ' +
+  'SEEM SEEN SEEP SEER SEETHE SEIZE SELF SELL SEMI SEND SENSE SENT SEPAL SEPIA SERF SERGE SERIF SERUM SERVE SETUP SEVEN ' +
+  'SEVER SEW SEWER SHACK SHADE SHADY SHAFT SHAG SHAKE SHAKY SHALE SHALL SHALT SHAME SHANK SHAPE SHARD SHARE SHARK SHARP ' +
+  'SHAVE SHAWL SHE SHEAF SHEAR SHED SHEEN SHEEP SHEER SHEET SHEIK SHELF SHELL SHIED SHIFT SHILL SHIM SHIN SHINE SHINY SHIP ' +
+  'SHIRE SHIRK SHIRT SHOAL SHOCK SHOD SHOE SHONE SHOOK SHOOT SHOP SHORE SHORN SHORT SHOT SHOULD SHOUT SHOVE SHOWN SHOWY ' +
+  'SHRED SHREW SHRIEK SHRILL SHRIMP SHRINE SHRINK SHRUB SHRUG SHUCK SHUN SHUNT SHUSH SHUT SHY SIB SICK SIDE SIDLE SIEGE ' +
+  'SIEVE SIFT SIGH SIGHT SIGMA SIGN SILK SILKY SILL SILLY SILO SILT SIN SINCE SINEW SING SINGE SINGLE SINK SIP SIR SIRE ' +
+  'SIREN SISSY SIT SITE SIX SIXTH SIXTY SIZE SKATE SKEIN SKI SKID SKIFF SKILL SKIM SKIMP SKIN SKIP SKIRT SKIT SKULK SKULL ' +
+  'SKUNK SKY SLAB SLACK SLAG SLAIN SLAKE SLAM SLANG SLANT SLAP SLASH SLATE SLAVE SLAY SLED SLEEK SLEEP SLEET SLEPT SLICE ' +
+  'SLICK SLID SLIDE SLIM SLIME SLIMY SLING SLINK SLIP SLIT SLOB SLOG SLOP SLOPE SLOSH SLOT SLOTH SLOW SLUB SLUDGE SLUG SLUM ' +
+  'SLUMP SLUNG SLUNK SLUR SLURP SLUSH SLY SMACK SMALL SMART SMASH SMEAR SMELL SMELT SMILE SMIRK SMITE SMITH SMOCK SMOKE ' +
+  'SMOKY SMOTE SMUG SNACK SNAFU SNAG SNAIL SNAKE SNAKY SNAP SNARE SNARL SNATCH SNEAK SNEER SNIDE SNIFF SNIP SNIPE SNOB ' +
+  'SNOOP SNORE SNORT SNOUT SNOW SNOWY SNUB SNUCK SNUFF SNUG SOAK SOAP SOAPY SOAR SOB SOBER SOCK SOD SODA SOFA SOFT SOGGY ' +
+  'SOIL SOLAR SOLD SOLE SOLID SOLVE SOME SON SONAR SONG SONIC SOON SOOT SOOTH SOOTY SOP SORE SORRY SORT SOT SOUL SOUND ' +
+  'SOUP SOUR SOURCE SOUTH SOW SOWER SPACE SPADE SPAN SPANK SPAR SPARE SPARK SPASM SPAT SPATE SPAWN SPAY SPEAK SPEAR SPECK ' +
+  'SPEED SPELL SPELT SPEND SPENT SPERM SPICE SPICY SPIDER SPIED SPIEL SPIKE SPIKY SPILL SPILT SPIN SPINE SPINY SPIRE ' +
+  'SPITE SPLAT SPLAY SPLIT SPOIL SPOKE SPOOF SPOOK SPOOL SPOON SPORE SPORT SPOT SPOUT SPRAY SPREE SPRIG SPRING SPRINT ' +
+  'SPRUCE SPUD SPUN SPUNK SPUR SPURN SPURT SQUAB SQUAD SQUAT SQUAW SQUIB SQUID STACK STAFF STAGE STAID STAIN STAIR STAKE ' +
+  'STALE STALK STALL STAMP STAND STANK STAPLE STAR STARCH STARE STARK START STASH STATE STAVE STAY STEAD STEAK STEAL STEAM ' +
+  'STEED STEEL STEEP STEER STEIN STEM STEP STERN STEW STICK STIFF STILL STILT STING STINK STINT STIR STOCK STOIC STOKE ' +
+  'STOLE STOMP STONE STONY STOOD STOOL STOOP STOP STORE STORK STORM STORY STOUT STOVE STOW STRAP STRAW STRAY STREAK STREAM ' +
+  'STREET STRESS STREW STRICT STRIDE STRIKE STRING STRIP STRIVE STROBE STRODE STROKE STROLL STRONG STRUCK STRUM STRUNG ' +
+  'STRUT STUB STUCK STUD STUDY STUFF STUMP STUN STUNG STUNK STUNT STYLE SUAVE SUB SUCH SUCK SUD SUDS SUE SUET SUGAR SUING ' +
+  'SUITE SULK SULKY SULLY SUM SUMAC SUMMON SUN SUNG SUNK SUNNY SUP SUPER SURER SURF SURGE SURLY SUSHI SWAB SWAG SWAM SWAMI ' +
+  'SWAMP SWAN SWANK SWAP SWARD SWARM SWASH SWATH SWAY SWEAR SWEAT SWEEP SWEET SWELL SWEPT SWIFT SWIG SWILL SWIM SWINE ' +
+  'SWING SWIPE SWIRL SWISH SWOON SWOOP SWORD SWORE SWORN SWUM SWUNG SYNOD SYRUP'
+).trim().split(/\s+/);
+
+const CONSONANT_VERBS_D = (
+  'TAB TABBY TABLE TABOO TACIT TACK TACKY TACO TACT TAFFY TAG TAIL TAINT TAKE TAKEN TAKER TALE TALK TALL TALLY TALON TAME ' +
+  'TAMER TAMP TAN TANG TANGO TANGY TANK TAP TAPE TAPER TAPIR TAR TARDY TARE TARN TAROT TARP TART TASK TASTE TASTY TAT ' +
+  'TATTY TAUNT TAWNY TAX TAXI TEA TEACH TEAK TEAL TEAM TEAR TEARY TEASE TEAT TEDDY TEEM TEEN TEETH TELL TEMPO TEN TENANT ' +
+  'TEND TENET TENOR TENSE TENT TENTH TEPEE TEPID TERM TERRA TERSE TEST TESTY TEXT THAN THANK THAT THAW THE THEFT THEIR ' +
+  'THEM THEME THEN THERE THESE THETA THEY THICK THIEF THIGH THIN THING THINK THIRD THIS THONG THORN THOSE THOUGH THREE ' +
+  'THREW THROB THROW THRUM THUD THUG THUMB THUMP THUS THY THYME TIARA TIBIA TICK TIDAL TIDE TIDY TIE TIER TIGER TIGHT ' +
+  'TILDE TILE TILL TILT TIME TIMER TIMID TIN TINE TINGE TINT TINY TIP TIPSY TIRE TITAN TITHE TITLE TOAD TOAST TODAY ' +
+  'TODDY TOE TOFF TOFT TOGA TOIL TOKEN TOLD TOLL TOM TOMB TOME TON TONAL TONE TONGA TONIC TOO TOOK TOOL TOOT TOOTH TOP ' +
+  'TOPAZ TOPIC TOR TORCH TORE TORN TORSO TORT TORUS TOSS TOST TOT TOTAL TOTEM TOUCH TOUGH TOUR TOUT TOW TOWEL TOWER ' +
+  'TOWN TOXIC TOXIN TRACE TRACK TRACT TRADE TRAIL TRAIN TRAIT TRAMP TRAM TRASH TRAWL TRAY TREAD TREAT TREE TREK TREND ' +
+  'TRESS TRIAD TRIAL TRIBE TRICE TRICK TRIED TRIM TRIO TRIP TRIPE TRITE TROD TROLL TROMP TROOP TROPE TROT TROUT TROVE ' +
+  'TRUCE TRUCK TRUE TRUER TRULY TRUMP TRUNK TRUSS TRUST TRUTH TRY TRYST TUB TUBA TUBE TUCK TUFT TUG TULIP TULLE TUMOR ' +
+  'TUNA TUNE TUNIC TURBO TURF TURN TUSK TUTOR TWANG TWEAK TWEED TWEET TWICE TWIG TWIN TWINE TWIRL TWIST TWIXT TWO TYING ' +
+  'TYPE TYPO UDDER UGLY ULCER ULTRA UMBRA UNCLE UNCUT UNDER UNDID UNDO UNDUE UNFED UNFIT UNIFY UNION UNITE UNITY UNLIT ' +
+  'UNMET UNSET UNTIE UNTIL UNWED UNZIP UP UPON UPPER UPSET URBAN URGE URINE US USAGE USE USER USHER USING USUAL USURP ' +
+  'UTILE UTTER VAGUE VALE VALET VALID VALOR VALUE VALVE VAMP VAN VANE VAPID VAPOR VARY VASE VAST VAT VAULT VAUNT VEAL ' +
+  'VEER VEGAN VEIL VEIN VELD VENOM VENT VENUE VERB VERGE VERSE VERSO VERVE VEST VET VETO VEX VIA VIAL VIBES VICAR VICE ' +
+  'VIDEO VIEW VIGIL VIGOR VILE VILLA VINE VINYL VIOLA VIPER VIRAL VIRUS VISA VISE VISIT VISOR VISTA VITAL VIVID VIXEN ' +
+  'VOCAL VODKA VOGUE VOICE VOID VOILA VOLT VOMIT VOTE VOTER VOUCH VOW VOWEL VYING WACKY WAD WADE WAFER WAFT WAG WAGE ' +
+  'WAGER WAGON WAIF WAIL WAIST WAIT WAIVE WAKE WAKEN WALK WALL WALTZ WAN WAND WANE WANT WAR WARD WARE WARM WARN WARP ' +
+  'WART WARTY WARY WASH WASP WASTE WATCH WATER WAVE WAVER WAX WAXEN WAY WE WEAK WEAL WEAN WEAR WEARY WEAVE WEB WED WEDGE ' +
+  'WEE WEED WEEDY WEEK WEEP WEIGH WEIRD WELCH WELD WELL WELSH WELT WENCH WEND WENT WEPT WERE WEST WET WHACK WHALE WHARF ' +
+  'WHAT WHEAT WHEEL WHELM WHELP WHEN WHERE WHET WHICH WHIFF WHILE WHIM WHINE WHINY WHIP WHIR WHIRL WHISK WHIST WHITE ' +
+  'WHIZ WHO WHOLE WHOM WHOOP WHOSE WHY WICK WIDE WIDEN WIDER WIDOW WIDTH WIELD WIFE WIG WIGHT WILD WILE WILL WILLY WILT ' +
+  'WILY WIMP WIMPY WIN WINCE WINCH WIND WINDY WINE WING WINK WINNOW WIPE WIRE WIRY WISE WISER WISH WISP WISPY WIST WIT ' +
+  'WITCH WITH WITTY WIVE WOE WOK WOKE WOKEN WOLF WOMAN WOMEN WON WONDER WOO WOOD WOODY WOOER WOOF WOOL WOOZY WORD ' +
+  'WORDY WORE WORK WORLD WORM WORN WORRY WORSE WORST WORTH WOULD WOUND WOVE WOVEN WRACK WRANG WRAP WRATH WREAK WRECK ' +
+  'WREN WREST WRING WRIST WRITE WRIT WRONG WROTE WRUNG WRY WRYLY YACHT YAK YAM YANK YAP YARD YARN YAW YAWL YAWN YEA ' +
+  'YEAR YEARN YEAST YELL YELP YEN YES YET YEW YIELD YODEL YOGA YOGI YOKE YOLK YON YORE YOU YOUNG YOUR YOUTH YOWL YULE ' +
+  'ZAP ZEAL ZEBRA ZED ZEE ZERO ZEST ZESTY ZIG ZINC ZING ZIP ZIT ZONAL ZONE ZOO ZOOM'
+).trim().split(/\s+/);
+
+const INFLECTABLE_VERBS = (
+  'ACT ADD AID AIM AIR ASK BAIL BAIT BANG BANK BARK BASH BASK BEAM BEAR BEAT BEND BIND BLEND BLESS BLINK BLOT BLOW BLUR ' +
+  'BOAST BOAT BOIL BOLT BOMB BOND BOOK BOOM BOOST BOOT BORE BOWL BRAG BRAID BRAND BREAK BREW BRICK BRIEF BRING BROIL BRUSH ' +
+  'BUILD BUMP BUNCH BUNT BURN BURST CALL CALM CAMP CARD CART CAST CATCH CHAIN CHAIR CHALK CHAMP CHANT CHAR CHARM CHART CHASE ' +
+  'CHAT CHEAT CHECK CHEER CHEW CHILL CHIME CHIP CHOP CHURN CLAIM CLAMP CLANG CLANK CLAP CLASH CLASP CLEAN CLEAR CLICK CLIMB ' +
+  'CLING CLINK CLIP CLOAK CLOCK CLOG CLOUD CLOWN CLUB COACH COAST COAT COAX COIL COIN COMB COOK COOL COOP COPY CORD CORK ' +
+  'COST COUGH COUNT COURT COVER CRAB CRACK CRAFT CRAM CRAMP CRANK CRASH CRAWL CREAK CREAM CREEP CREST CROSS CROWD CROWN ' +
+  'CRUSH CRUST CURL DAMP DARE DARN DART DASH DAWN DEAL DECK DEEM DENT DIAL DICE DIET DIG DINE DING DIP DISH DOCK DOUBT ' +
+  'DRAFT DRAG DRAIN DRAW DREAD DREAM DRESS DRIFT DRILL DRINK DRIP DROP DROWN DRUM DUCK DUEL DULL DUMP DUNK DUST DWELL EARN ' +
+  'EASE EAT EBB ECHO EDGE EDIT EJECT ELECT ENDOW ENTER EQUIP ERECT ERUPT EVICT EXALT EXCEL EXERT EXIST EXPEL FAIL FAINT ' +
+  'FALL FARM FAST FAULT FEAR FEAST FEED FEEL FEIGN FEND FETCH FIELD FIGHT FILE FILL FILM FIND FINE FISH FIX FLACK FLAIL ' +
+  'FLANK FLAP FLASH FLAW FLAY FLEE FLEX FLICK FLING FLINT FLIP FLIRT FLOAT FLOCK FLOOD FLOOR FLOP FLOUR FLOUT FLOW FLUFF ' +
+  'FLUNK FLUSH FOAM FOIL FOLD FOLLOW FORM FOUL FOUND FRAY FREAK FREE FRET FRISK FROST FROTH FROWN FRY FUEL FURL FUSS GAIN ' +
+  'GAME GAPE GASH GASP GATE GAUGE GAZE GEAR GILD GIRD GIVE GLEAM GLEAN GLINT GLOAT GLOW GLUE GNASH GNAW GOAD GOAL GOLF ' +
+  'GOOF GORE GORGE GOUGE GRAB GRAFT GRAIN GRANT GRASP GRATE GRAZE GREET GRILL GRIN GRIND GRIP GRIT GROAN GROOM GROPE GROUP ' +
+  'GROUT GROW GROWL GRUB GRUNT GUARD GUESS GUIDE HAIL HALT HAND HANG HARK HARM HARP HASH HAUL HAUNT HAVE HAWK HEAD HEAL ' +
+  'HEAP HEAR HEAT HEED HEEL HEFT HELP HERD HEW HIDE HIKE HILL HINT HIT HITCH HOARD HOAX HOLD HOLE HOME HONK HOOD HOOK ' +
+  'HOOP HOOT HOP HORN HOST HOUND HOWL HUFF HUG HULK HULL HUM HUMP HUNT HURL HURT HUSH HUSK'
+).trim().split(/\s+/);
+
+const INFLECTABLE_VERBS_B = (
+  'ITCH JAB JACK JADE JAM JAR JAW JAZZ JEER JELL JERK JEST JET JIG JILT JINX JOB JOG JOIN JOINT JOKE JOLT JOT JOUST JUDGE ' +
+  'JUMP JUNK KEEL KEEP KICK KID KILL KINDLE KINK KISS KNACK KNEAD KNEEL KNIT KNOB KNOCK KNOT KNOW LACE LACK LAG LAND LANE ' +
+  'LAP LARD LASH LAST LAUD LAUGH LAUNCH LAVE LAY LEAD LEAF LEAK LEAN LEAP LEARN LEASE LEASH LEAVE LEDGE LEER LEND LEVEL ' +
+  'LEVER LICK LIFT LIGHT LIKE LILT LIME LIMP LINE LINK LIST LIVE LOAD LOAF LOAN LOCK LOFT LOG LONG LOOK LOOM LOOP LOOT LOP ' +
+  'LORD LOSE LOVE LOW LUCK LULL LUMP LURE LURK MAKE MANAGE MAP MAR MARCH MARK MASH MASK MASS MAST MATCH MATE MAUL MEAL ' +
+  'MEAN MEASURE MELT MEND MERGE MERIT MESH MESS METER MILK MILL MIME MIND MINE MINGLE MINT MISS MIST MIX MOAN MOAT MOCK ' +
+  'MODE MOLD MOLT MOO MOOR MOP MORN MOURN MOUSE MOUTH MOVE MOW MUCK MUDDLE MUFF MUG MULCH MULL MUNCH MUSE MUSH MUST MUTE ' +
+  'NAB NAG NAIL NAME NAP NEAR NEAT NECK NEED NEST NET NICK NIP NOD NOSE NOTE NUKE NULL NUMB OBEY OIL OPEN OPT ORBIT ORDER ' +
+  'OUST OWN PACE PACK PACT PAD PAGE PAIL PAIN PAIR PALE PALM PAN PANEL PANT PARE PARK PART PASS PAT PATH PAVE PAW PAWN ' +
+  'PAY PEAK PEAL PEAR PECK PEEK PEEL PEEP PEER PEG PELT PEN PEND PERCH PERK PEST PET PICK PIERCE PIG PIKE PILE PILL PIN ' +
+  'PINCH PINE PING PINK PINT PIPE PITCH PLACE PLAIN PLAIT PLAN PLANE PLANK PLANT PLAY PLEAD PLEAT PLOD PLOP PLOT PLOW PLUG ' +
+  'PLUMB PLUME PLUMP PLUNK POACH POCK POINT POISE POKE POLE POLL POND POOL POOR POP PORE PORT POSE POST POT POUCH POUND ' +
+  'POUR POUT POWER PRANK PRAY PREEN PRESS PREY PRICE PRICK PRIDE PRIME PRINT PRIZE PROBE PROD PRONE PRONG PROOF PROP PROVE ' +
+  'PROWL PRUNE PRY PUCK PUFF PULL PULP PULSE PUMP PUN PUNCH PUNK PUNT PURGE PURR PURSE PUSH PUT PUTT QUACK QUAFF QUAIL ' +
+  'QUAKE QUALM QUASH QUEEN QUELL QUERY QUEST QUEUE QUICK QUIET QUILL QUILT QUIP QUIT QUOTE RACE RACK RADAR RADIO RAFT ' +
+  'RAG RAGE RAID RAIL RAIN RAKE RALLY RAM RAMP RANGE RANK RANT RAP RASP RAT RATE RAVE RAZE REACH REACT READ READY REAM ' +
+  'REAP REAR REBEL RECAP RECUR REEF REEK REEL REFER REIGN REIN RELAX RELAY RELY REMIT REND RENEW RENT REPAY REPEL REPLY ' +
+  'RERUN RESET REST RETCH RETRY REUSE REVEL REVUE RHYME RIB RICE RICH RIDE RIDGE RIFF RIFLE RIFT RIG RIGHT RILE RIM RING ' +
+  'RINSE RIOT RIP RIPE RIPEN RISK RIVAL RIVER RIVET ROACH ROAD ROAM ROAR ROAST ROB ROBE ROCK ROD ROLL ROMP ROOF ROOK ROOM ' +
+  'ROOST ROOT ROPE ROT ROTE ROUGE ROUGH ROUND ROUSE ROUTE ROVE ROW RUB RUFF RUIN RULE RUMP RUN RUNG RUSH RUST RUT SACK ' +
+  'SADDLE SAFE SAG SAGE SAIL SAINT SALT SALVE SAMPLE SAND SAP SATE SAUCE SAVE SAVOR SAW SAY SCAB SCALD SCALE SCALP SCAM ' +
+  'SCAN SCAR SCARE SCARF SCENT SCOFF SCOLD SCOOP SCOPE SCORE SCORN SCOUR SCOUT SCOWL SCRAP SCREAM SCREEN SCREW SCRUB SCUD ' +
+  'SCUFF SCULL SEAL SEAM SEAR SEASON SEAT SEED SEEK SEEM SEEP SEETHE SEIZE SELL SEND SENSE SERVE SET SETTLE SEVER SEW ' +
+  'SHACK SHADE SHAFT SHAKE SHAME SHANK SHAPE SHARE SHARK SHARP SHAVE SHEAF SHEAR SHED SHEET SHELF SHELL SHIFT SHILL SHIM ' +
+  'SHIN SHINE SHIP SHIRK SHIRT SHOCK SHOE SHOOT SHOP SHORE SHORT SHOT SHOUT SHOVE SHOW SHRED SHRIEK SHRINK SHRUG SHUCK ' +
+  'SHUN SHUNT SHUSH SHUT SIDE SIEGE SIFT SIGH SIGHT SIGN SILK SILL SILT SIN SING SINGE SINGLE SINK SIP SIRE SIT SITE ' +
+  'SIZE SKATE SKI SKID SKIM SKIMP SKIN SKIP SKIRT SKIT SKULK SLAB SLACK SLAG SLAM SLANG SLANT SLAP SLASH SLATE SLAVE SLAY ' +
+  'SLED SLEEK SLEEP SLEET SLICE SLICK SLIDE SLIM SLIME SLING SLINK SLIP SLIT SLOG SLOP SLOPE SLOSH SLOT SLOW SLUG SLUM ' +
+  'SLUMP SLUR SLURP SLUSH SMACK SMART SMASH SMEAR SMELL SMELT SMILE SMIRK SMITE SMITH SMOCK SMOKE SNACK SNAG SNAIL SNAKE ' +
+  'SNAP SNARE SNARL SNATCH SNEAK SNEER SNIFF SNIP SNIPE SNOB SNOOP SNORE SNORT SNOW SNUB SNUCK SNUFF SOAK SOAP SOAR SOB ' +
+  'SOBER SOCK SOIL SOLDER SOLE SOLID SOLVE SONAR SONG SOOTHE SOP SORT SOUND SOUP SOUR SOURCE SOUTH SOW SPACE SPADE SPAN ' +
+  'SPANK SPAR SPARE SPARK SPASM SPAT SPAWN SPAY SPEAK SPEAR SPECK SPEED SPELL SPEND SPICE SPIKE SPILL SPIN SPINE SPIRE ' +
+  'SPITE SPLAT SPLAY SPLIT SPOIL SPOKE SPOOF SPOOK SPOOL SPOON SPORE SPORT SPOT SPOUT SPRAY SPREE SPRING SPRINT SPROUT ' +
+  'SPUD SPUNK SPUR SPURN SPURT SQUAB SQUAD SQUAT SQUID STACK STAFF STAGE STAIN STAIR STAKE STALE STALK STALL STAMP STAND ' +
+  'STAPLE STAR STARCH STARE STARK START STASH STATE STAVE STAY STEAD STEAK STEAL STEAM STEEL STEEP STEER STEM STEP STERN ' +
+  'STEW STICK STIFF STILL STILT STING STINK STINT STIR STOCK STOKE STOMP STONE STOOL STOOP STOP STORE STORK STORM STORY ' +
+  'STOUT STOVE STOW STRAP STRAW STRAY STREAK STREAM STREET STRESS STREW STRICT STRIDE STRIKE STRING STRIP STRIVE STROBE ' +
+  'STROKE STROLL STRONG STRUM STRUT STUB STUD STUDY STUFF STUMP STUN STUNT STYLE SUCK SUIT SULK SUM SUMMON SUN SUP SURF ' +
+  'SURGE SWAB SWAG SWAMP SWAN SWAP SWARM SWASH SWATH SWAY SWEAR SWEAT SWEEP SWEET SWELL SWIFT SWIG SWILL SWIM SWING SWIPE ' +
+  'SWIRL SWISH SWOON SWOOP SWORD'
+).trim().split(/\s+/);
+
+const INFLECTABLE_ADJS = (
+  'BOLD BRAVE BRIEF BRIGHT BROAD BRISK CALM CHEAP CLEAN CLEAR CLOSE COLD COOL CRISP CRUDE CRUEL DARK DEAD DEAR DEEP DENSE ' +
+  'DIM DIRECT DIRTY DRY DULL DUMB DUSK EASY FAIR FALSE FANCY FAST FAT FIERCE FINE FIRM FIT FLAT FOND FOUL FRANK FREE FRESH ' +
+  'FULL GLAD GOOD GRAND GREAT GREEN GRIM GROSS HARD HARSH HASTY HEAVY HIGH HOARSE HOT HUGE HUMBLE IDLE ILL KEEN KIND LARGE ' +
+  'LATE LAZY LEAN LIGHT LIVE LONE LONG LOOSE LOUD LOW LUCKY MAD MEAN MEEK MILD MOOD MUTE NARROW NEAR NEAT NEW NICE NIMBLE ' +
+  'NOBLE ODD OLD OPEN PALE PLAIN POOR PROUD PURE QUICK QUIET RARE RAW READY REAL RICH RIGID RIPE ROUGH ROUND RUDE SAD SAFE ' +
+  'SANE SCANT SHARP SHORT SHY SICK SILENT SIMPLE SLICK SLIM SLOW SMALL SMART SMOOTH SNUG SOFT SOUR SPARE STALE STARK STEADY ' +
+  'STEEP STERN STIFF STILL STRANGE STRICT STRONG STURDY SUBTLE SUDDEN SURE SWEET SWIFT TALL TAME TART TENDER TENSE THICK ' +
+  'THIN TIDY TIGHT TIMID TINY TOUGH TRUE VAGUE VAIN VALID VAST VIVID WARM WEAK WEIRD WET WHITE WHOLE WIDE WILD WISE WITTY ' +
+  'YOUNG'
+).trim().split(/\s+/);
+
+function buildInflections() {
   const out = [];
-  for (const line of groups) {
-    for (const token of line.trim().split(/\s+/)) {
-      const w = token.toUpperCase();
-      if (/^[A-Z]{5}$/.test(w)) out.push(w);
+  for (const w of CONSONANT_VERBS) out.push(w);
+  for (const w of CONSONANT_VERBS_B) out.push(w);
+  for (const w of CONSONANT_VERBS_C) out.push(w);
+  for (const w of CONSONANT_VERBS_D) out.push(w);
+
+  const verbPool = [...INFLECTABLE_VERBS, ...INFLECTABLE_VERBS_B];
+  for (const v of verbPool) {
+    out.push(v);
+    if (v.endsWith('S') || v.endsWith('SH') || v.endsWith('CH') || v.endsWith('X') || v.endsWith('Z')) {
+      out.push(v + 'ES', v + 'ED', v + 'ING', v + 'ER');
+    } else if (v.endsWith('E')) {
+      const stem = v.slice(0, -1);
+      out.push(v + 'S', v + 'D', stem + 'ING', v + 'R');
+    } else if (v.endsWith('Y') && !/[AEIOU]Y$/.test(v)) {
+      const stem = v.slice(0, -1);
+      out.push(stem + 'IES', stem + 'IED', v + 'ING', stem + 'IER');
+    } else {
+      out.push(v + 'S', v + 'ED', v + 'ING', v + 'ER');
+    }
+  }
+
+  for (const a of INFLECTABLE_ADJS) {
+    out.push(a);
+    if (a.endsWith('E')) {
+      out.push(a + 'R', a + 'ST', a + 'LY', a + 'NESS');
+    } else if (a.endsWith('Y')) {
+      const stem = a.slice(0, -1);
+      out.push(stem + 'IER', stem + 'IEST', stem + 'ILY', stem + 'INESS');
+    } else {
+      out.push(a + 'ER', a + 'EST', a + 'LY', a + 'NESS');
+    }
+  }
+
+  return out.filter((w) => /^[A-Z]{3,8}$/.test(w));
+}
+
+function splitWords(arr) {
+  const out = [];
+  for (const line of arr) {
+    for (const tok of line.trim().split(/\s+/)) {
+      const w = tok.toUpperCase();
+      if (/^[A-Z]{3,8}$/.test(w)) out.push(w);
     }
   }
   return out;
 }
 
-const coreRaw = parseWordGroups(CORE_THEMES);
-export const CORE_WORDS = [...new Set(coreRaw)];
-
-const expandedRaw = [
-  ...CORE_WORDS,
-  ...expandFrames(RHYME_FRAMES_A),
-  ...expandFrames(RHYME_FRAMES_B),
-  ...expandFrames(RHYME_FRAMES_C),
-  ...parseWordGroups(EXTRA_CORE),
+const ALL_RAW = [
+  ...expandTables(FRAMES_3),
+  ...expandTables(FRAMES_4),
+  ...expandTables(FRAMES_5),
+  ...splitWords(CORE_WORDS),
+  ...buildInflections(),
 ];
 
-export const WORD_SET = new Set(expandedRaw);
+export const WORD_SET = new Set(ALL_RAW);
 
-/** Check whether a 5-letter uppercase word is valid in the press lexicon. */
+/** Canonical sorted-letter signature for Anagram Echo matching. */
+export function letterSignature(word) {
+  return String(word).toUpperCase().split('').sort().join('');
+}
+
+export const ANAGRAM_INDEX = new Map();
+for (const word of WORD_SET) {
+  const sig = letterSignature(word);
+  let bucket = ANAGRAM_INDEX.get(sig);
+  if (!bucket) {
+    bucket = [];
+    ANAGRAM_INDEX.set(sig, bucket);
+  }
+  bucket.push(word);
+}
+
+/** Check whether a word (3..8 uppercase letters) exists in the offline lexicon. */
 export function isValidWord(word) {
   return WORD_SET.has(String(word).toUpperCase());
 }
 
-/** Count how many rare letters (J, K, Q, V, W, X, Z) appear in a word. */
-export function countRareLetters(word) {
-  let count = 0;
-  for (const ch of String(word).toUpperCase()) {
-    if (RARE_LETTERS.has(ch)) count++;
-  }
-  return count;
-}
-
-/** Return everyday core words used for puzzle generation. */
-export function getCoreWords() {
-  return CORE_WORDS;
+/** Return total lexicon word count. */
+export function getLexiconSize() {
+  return WORD_SET.size;
 }

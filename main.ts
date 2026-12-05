@@ -1,5 +1,5 @@
-// Hand-in program for OVERPRINT: copies static game/ and screenshots/ to /output
-// and writes /output/dossier.json using make.fun's vendored dossier builder.
+// Hand-in program for LIGHTKEEPER: copies static game/ and screenshots/ to /output
+// and writes /output/dossier.json via make.fun's vendored dossier builder.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,7 +17,7 @@ const GATE_CAPS: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
-function copyEntryAssets(srcRoot: string, destRoot: string): void {
+function copyArtifacts(srcRoot: string, destRoot: string): void {
   mkdirSync(destRoot, { recursive: true });
   cpSync(join(srcRoot, 'game'), join(destRoot, 'game'), { recursive: true });
   const shotsSrc = join(srcRoot, 'screenshots');
@@ -28,12 +28,12 @@ function copyEntryAssets(srcRoot: string, destRoot: string): void {
   }
 }
 
-function writeEntryDossier(destRoot: string): void {
+function writeValidatedDossier(destRoot: string): void {
   try {
     const dossierBytes = buildDossier(destRoot, GATE_CAPS);
     writeFileSync(join(destRoot, 'dossier.json'), dossierBytes);
     if (process.env.MAKEFUN_OUTPUT_DIR) {
-      console.log(`OVERPRINT v2 dossier written (${dossierBytes.byteLength} bytes) to ${destRoot}`);
+      console.log(`LIGHTKEEPER v3 dossier written (${dossierBytes.byteLength} bytes) to ${destRoot}`);
     }
   } catch (err) {
     if (err instanceof DossierError) {
@@ -45,5 +45,5 @@ function writeEntryDossier(destRoot: string): void {
   }
 }
 
-copyEntryAssets(rootDir, outDir);
-writeEntryDossier(outDir);
+copyArtifacts(rootDir, outDir);
+writeValidatedDossier(outDir);

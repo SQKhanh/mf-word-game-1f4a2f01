@@ -1,6 +1,6 @@
 [
   { "name": "1-cover-play.jpg", "query": "?shot=cover&seed=1" },
-  { "name": "2-flip-combo.jpg", "query": "?shot=flip&seed=1" },
-  { "name": "3-hint-rules.jpg", "query": "?shot=hint&seed=1" },
-  { "name": "4-certificate.jpg", "query": "?shot=end&seed=1" }
+  { "name": "2-echo-burst.jpg", "query": "?shot=echo&seed=1" },
+  { "name": "3-campaign-rules.jpg", "query": "?shot=charts&seed=1" },
+  { "name": "4-victory-folio.jpg", "query": "?shot=victory&seed=1" }
 ]
